@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14213D">
+<title>Tentang Sistem Manajemen Siswa Pelatihan</title>
+<meta name="description" content="Sistem Manajemen Siswa Pelatihan mengelola peserta pelatihan dari pendaftaran, absensi, laporan, tagihan, sertifikat, sampai penempatan kerja.">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<style>
+@font-face { font-family: Jakarta; src: url(assets/fonts/jakarta-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Jakarta; src: url(assets/fonts/jakarta-800.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: Inter; src: url(assets/fonts/inter-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(assets/fonts/inter-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+:root { --navy: #14213D; --emas: #C9A24B; --emas-tua: #8A6A1F; --latar: #F5F7FA; --teks: #1F2937; --redup: #5B6475; --garis: #E3E7EE; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--latar); color: var(--teks); font: 16px/1.6 Inter, system-ui, sans-serif; }
+a { color: var(--emas-tua); font-weight: 600; }
+h1, h2, h3 { font-family: Jakarta, Inter, sans-serif; line-height: 1.15; margin: 0; }
+.isi { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+header { background: var(--navy); color: #fff; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+.bar img { width: 40px; height: 40px; border-radius: 10px; background: #fff; padding: 4px; }
+.bar b { font: 700 15px Jakarta, sans-serif; }
+.bar span { display: block; color: #C8CEDB; font-size: 13px; }
+.bar .tumbuh { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--emas); color: var(--navy); font-weight: 700; text-decoration: none; }
+.btn.garis { background: transparent; color: #fff; border: 1.5px solid #ffffff66; }
+.hero { padding: 36px 0 56px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 36px; align-items: center; }
+.hero h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; }
+.hero p { color: #D6DBE6; font-size: 17px; max-width: 56ch; }
+.hero .aksi { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.hero img { width: 100%; border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+section { padding: 48px 0; }
+section h2 { font-size: clamp(24px, 3.4vw, 32px); margin-bottom: 8px; }
+.sub { color: var(--redup); margin: 0 0 24px; max-width: 70ch; }
+.fitur { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.fitur div { background: #fff; border: 1px solid var(--garis); border-radius: 16px; padding: 18px; }
+.fitur h3 { font-size: 17px; margin-bottom: 6px; color: var(--navy); }
+.fitur p { margin: 0; color: var(--redup); font-size: 15px; }
+.peran { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.peran div { border-left: 4px solid var(--emas); padding: 4px 0 4px 14px; }
+.kotak { background: #fff; border: 1px solid var(--garis); border-radius: 16px; padding: 22px; }
+footer { border-top: 1px solid var(--garis); padding: 24px 0 40px; color: var(--redup); font-size: 14px; }
+footer .baris { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+@media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); padding-bottom: 40px; } .bar .btn { display: none; } }
+@media (prefers-color-scheme: dark) { :root { --latar: #0F1626; --teks: #E7EAF0; --redup: #A8B0C0; --garis: #243049; } .fitur div, .kotak { background: #16203A; } .fitur h3 { color: #F1D58E; } a { color: #E2C06D; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="isi">
+    <div class="bar">
+      <img src="assets/logo.png" alt="">
+      <div><b data-isi="NAMA_APLIKASI">Sistem Manajemen Siswa Pelatihan</b><span data-isi="NAMA_PERUSAHAAN">PT MSS Hub Group Indonesia</span></div>
+      <div class="tumbuh"></div>
+      <a class="btn" href="./#/login">Masuk</a>
+    </div>
+    <div class="hero">
+      <div>
+        <h1>Data peserta pelatihan, dari pendaftaran sampai penempatan kerja</h1>
+        <p>Aplikasi web untuk lembaga pelatihan kerja. Peserta mendaftar sendiri lewat link, admin mengelola program dan kehadiran, lalu nominatif, laporan foto, sertifikat, tagihan, dan CV disusun dari data yang sama tanpa ketik ulang.</p>
+        <div class="aksi"><a class="btn" href="./#/login">Masuk ke aplikasi</a><a class="btn garis" href="privasi.html">Kebijakan privasi</a></div>
+      </div>
+      <img src="assets/dashboard.webp" alt="Tampilan dashboard aplikasi: kartu jumlah siswa, program berjalan, grafik, dan pemberitahuan">
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="isi">
+    <h2>Yang bisa dilakukan</h2>
+    <p class="sub">Semua dokumen berasal dari satu sumber data, jadi data cukup diisi sekali.</p>
+    <div class="fitur">
+      <div><h3>Pendaftaran lewat link</h3><p>Formulir bertahap dari HP, unggah dokumen, deteksi NIK ganda, dan batas waktu pendaftaran.</p></div>
+      <div><h3>Program dan nominatif</h3><p>Jadwal, kuota, hari pelatihan, urutan peserta, dan cetak nominatif siap kirim ke pemilik program.</p></div>
+      <div><h3>Absensi</h3><p>Daftar hadir manual atau absen digital dengan selfie, jam server, dan lokasi di dalam radius.</p></div>
+      <div><h3>Laporan dan sertifikat</h3><p>Laporan foto tertata otomatis, sertifikat bernomor dengan kode QR untuk cek keaslian.</p></div>
+      <div><h3>Tagihan dan kwitansi</h3><p>Invoice dari data pendaftaran, cicilan bernomor, foto penerimaan, dan kwitansi ber-QR.</p></div>
+      <div><h3>CV dan penempatan kerja</h3><p>CV yang selalu mengikuti data terbaru, serta pendataan program penempatan per tahap.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="isi">
+    <h2>Siapa yang memakai</h2>
+    <p class="sub">Setiap orang hanya melihat data sesuai perannya. Hak akses diperiksa di server.</p>
+    <div class="peran">
+      <div><b>Admin dan staf</b><br>Mengelola peserta, program, absensi, tagihan, cetak berkas, dan pengaturan.</div>
+      <div><b>Instruktur</b><br>Melihat kelas yang dilatih dan biodata dasar pesertanya, serta mengelola profil dan CV sendiri.</div>
+      <div><b>Siswa</b><br>Melihat pelatihan, absen, tagihan, sertifikat, dan CV milik sendiri dari HP.</div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="isi">
+    <div class="kotak">
+      <h2 style="font-size:22px">Masuk dengan akun Google</h2>
+      <p style="margin:8px 0 0">Pengguna yang emailnya sudah didaftarkan admin bisa masuk dengan tombol Google. Aplikasi hanya membaca nama dan alamat email dari akun Google untuk mencocokkan akun yang sudah terdaftar, tanpa akses ke Gmail, Drive, kontak, atau data Google lainnya. Rinciannya ada di <a href="privasi.html">Kebijakan Privasi</a>.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="isi baris">
+    <span>© <span id="tahun">2026</span> <span data-isi="NAMA_PERUSAHAAN">PT MSS Hub Group Indonesia</span><span data-kontak></span></span>
+    <span><a href="privasi.html">Kebijakan privasi</a> · <a href="./#/login">Masuk</a></span>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script>
+{
+  document.getElementById('tahun').textContent = new Date().getFullYear();
+  /* Nama perusahaan & kontak mengikuti Pengaturan → Identitas (bila server sudah terpasang). Teks di atas adalah cadangan. */
+  var url = window.CONFIG && window.CONFIG.GAS_API_URL;
+  if (url) fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publik.branding', payload: {} }) })
+    .then(function (r) { return r.json(); }).then(function (r) {
+      var s = (r && r.ok && r.data && r.data.setting) || {};
+      document.querySelectorAll('[data-isi]').forEach(function (el) { var v = s[el.getAttribute('data-isi')]; if (v) el.textContent = v; });
+      var k = [s.ALAMAT, s.EMAIL_KANTOR].filter(Boolean).join(' · ');
+      if (k) document.querySelector('[data-kontak]').textContent = ' · ' + k;
+      if (r.data && r.data.logo) document.querySelector('.bar img').src = r.data.logo;
+    }).catch(function () { });
+}
+</script>
+</body>
+</html>
