@@ -155,7 +155,7 @@ Router.daftar('siswa-form', {
         bagian.map(function (b) { return '<a href="#" data-ke="' + b[0] + '" class="btn btn-hantu kecil" style="justify-content:flex-start">' + esc(b[1]) + '</a>'; }).join('') + '</div></nav><div class="kolom jarak-16">' +
         bagian.map(function (b) { return '<section class="kartu" id="sf-' + b[0] + '"><h3 class="mb16">' + esc(b[1]) + '</h3>' + b[2] + '</section>'; }).join('') + '</div></div>' +
         '<div style="height:80px"></div><div class="bilah-bawah"><div><span class="redup kecil tumbuh"><span class="emas">*</span> wajib diisi</span><a class="btn btn-hantu" href="#/siswa">Batal</a><button class="btn btn-emas" id="sf-simpan">' + ik('save') + ' Simpan</button></div></div>';
-      if (window.innerWidth < 1100) $('#sf', ctx.el).style.gridTemplateColumns = '1fr';
+      if (lebarUi() < 1100) $('#sf', ctx.el).style.gridTemplateColumns = '1fr';
       ctx.nanti(function () {
         var el = $('#sf', ctx.el), semuaSpec = sp.biodata.concat(sp.alamat, sp.pendidikan, sp.cv);
         F.ikat(el, semuaSpec, s); ikatUlang(el, M); pasangUnggah(el);
@@ -271,7 +271,7 @@ function formLink(prog, M, ctx) {
 }
 function menuLink(l, btn, ctx) {
   var r = btn.getBoundingClientRect(), m = document.createElement('div'); m.className = 'menu-pop';
-  m.style.top = (r.bottom + window.scrollY + 4) + 'px'; m.style.left = Math.max(8, r.right - 220) + 'px';
+  m.style.top = (pxUi(r.bottom + window.scrollY) + 4) + 'px'; m.style.left = Math.max(8, pxUi(r.right) - 220) + 'px';
   m.innerHTML = '<button data-a="perpanjang">' + ik('calendar-plus') + 'Perpanjang</button><button data-a="' + (l.status === 'Nonaktif' ? 'aktif' : 'nonaktif') + '">' + ik(l.status === 'Nonaktif' ? 'circle-play' : 'circle-pause') + (l.status === 'Nonaktif' ? 'Aktifkan' : 'Nonaktifkan') + '</button><button data-a="qr">' + ik('qr-code') + 'Kode QR</button><button data-a="hapus" style="color:var(--c-merah)">' + ik('trash-2') + 'Hapus</button>';
   document.body.appendChild(m); setTimeout(function () { document.addEventListener('click', function t(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', t); } }); }, 0);
   m.onclick = function (e) {

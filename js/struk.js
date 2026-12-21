@@ -224,7 +224,7 @@ var StrukUI = {
       '<span class="bantu">Bluetooth langsung: Chrome/Edge di Android atau laptop. RawBT: pasang aplikasi RawBT di HP Android. Dialog cetak: printer kasir USB/LAN yang sudah terpasang drivernya.</span></div>' +
       '<div class="redup kecil" id="sk-status">' + (StrukPrinter.terhubung() ? 'Terhubung ke ' + esc(StrukPrinter.namaAlat()) : '') + '</div></div></div>',
       kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-emas" id="sk-cetak">' + ik('printer', 's16') + ' Cetak</button>' });
-    if (window.innerWidth < 700) $('#sk-grid', m.el).style.gridTemplateColumns = '1fr';
+    if (lebarUi() < 700) $('#sk-grid', m.el).style.gridTemplateColumns = '1fr';
     var r, gambar = function () { r = Struk.render(model, o.data, pref.kertas); $('#sk-pra', m.el).innerHTML = Struk.html(r); };
     $('#sk-kertas', m.el).onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; pref.kertas = +b.getAttribute('data-k'); $$('[data-k]', this).forEach(function (x) { x.classList.toggle('aktif', x === b); }); StrukUI.simpanPref(pref); gambar(); };
     $('#sk-rangkap', m.el).onclick = function (e) { var b = e.target.closest('[data-r]'); if (!b) return; pref.rangkap = +b.getAttribute('data-r'); $$('[data-r]', this).forEach(function (x) { x.classList.toggle('aktif', x === b); }); StrukUI.simpanPref(pref); };

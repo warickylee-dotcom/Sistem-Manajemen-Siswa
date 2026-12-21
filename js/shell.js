@@ -39,6 +39,7 @@ var Shell = {
           '<a class="ikon-btn tooltip" data-tip="Panduan" href="#/panduan" aria-label="Panduan">' + ik('circle-help') + '</a>' +
           '<button class="pengguna" id="btn-akun" aria-haspopup="menu">' + '<span class="teks"><b>Hai, ' + esc(String(me.nama).split(' ')[0]) + '</b><span>' + esc(me.roleNama) + '</span></span>' + avatar(me.nama, me.foto, '') + '</button>' +
         '</header>' +
+        pitaVersiServer(b) +
         (b.peringatan && b.peringatan.length ? b.peringatan.map(function (w) { return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span>' + esc(w) + '</span></div>'; }).join('') : '') +
         '<main id="isi" tabindex="-1"></main>' +
       '</div>' +
@@ -55,12 +56,13 @@ var Shell = {
     // menu melayang (aksi baris, kartu ringkas) ditutup saat isi digulir, karena posisinya terikat ke layar
     /* Popup (kartu ringkas, menu titik tiga) ditutup bila isi benar-benar digulir; gulir kecil otomatis saat klik diabaikan */
     var dasarGulir = null;
-    $('#isi').addEventListener('scroll', function () {
-      var isi = this, pop = $$('body > .menu-pop, body > .kartu-ringkas').filter(function (m) { return m.id !== 'menu-akun'; });
+    $('#isi').addEventListener('scroll', function (e) {
+      var isi = e.target && e.target.nodeType === 1 ? e.target : this, pop = $$('body > .menu-pop, body > .kartu-ringkas').filter(function (m) { return m.id !== 'menu-akun'; });
       if (!pop.length) { dasarGulir = null; return; }
       if (dasarGulir === null) { dasarGulir = isi.scrollTop; return; }
       if (Math.abs(isi.scrollTop - dasarGulir) > 48) { pop.forEach(function (m) { m.remove(); }); dasarGulir = null; }
-    }, { passive: true });
+    }, { passive: true, capture: true });
+    PasTabel.pasang();
     $('#btn-akun').onclick = function (e) { e.stopPropagation(); Shell.menuAkun(this); };
     var cg = $('#cari-global'); if (cg) cg.onsubmit = function (e) { e.preventDefault(); var q = this.q.value.trim(); if (q) Router.ke('#/cari?q=' + encodeURIComponent(q)); };
     this.mulaiJam();
@@ -72,7 +74,7 @@ var Shell = {
     $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === t); });
     var akt = $('.sb-menu a.aktif'), nav = $('.sb-menu');
     // menu tidak digeser-geser: hanya bila menu aktif sama sekali tidak terlihat (mis. dibuka dari pencarian), gulir secukupnya
-    if (akt && nav) { var r = akt.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (r.bottom <= n.top || r.top >= n.bottom) { nav.scrollTop += r.top < n.top ? r.top - n.top - 8 : r.bottom - n.bottom + 8; Shell._navGulir = nav.scrollTop; } }
+    if (akt && nav) { var r = akt.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (r.bottom <= n.top || r.top >= n.bottom) { nav.scrollTop += r.top < n.top ? pxUi(r.top - n.top) - 8 : pxUi(r.bottom - n.bottom) + 8; Shell._navGulir = nav.scrollTop; } }
   },
   mulaiJam: function () {
     clearInterval(this.jamTimer);
@@ -87,11 +89,11 @@ var Shell = {
     var lama = $('#menu-akun'); if (lama) { lama.remove(); return; }
     var r = btn.getBoundingClientRect(), gelap = document.documentElement.hasAttribute('data-gelap');
     var m = document.createElement('div'); m.className = 'menu-pop'; m.id = 'menu-akun'; m.setAttribute('role', 'menu');
-    m.style.top = (r.bottom + window.scrollY + 8) + 'px'; m.style.right = (document.documentElement.clientWidth - r.right) + 'px';
+    m.style.top = (pxUi(r.bottom + window.scrollY) + 8) + 'px'; m.style.right = pxUi(window.innerWidth - r.right) + 'px';
     var me = Sesi.boot.me;
     m.innerHTML = '<div style="padding:8px 12px 10px;border-bottom:1px solid var(--c-garis);margin-bottom:6px"><b>' + esc(me.nama) + '</b><div class="redup kecil">' + esc(me.username) + ' · ' + esc(me.roleNama) + '</div><div class="redup kecil">Masuk ' + (me.loginPada ? new Date(me.loginPada).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') : '') + '</div></div>' +
       '<button data-a="akun">' + ik('user-round') + 'Akun saya</button><button data-a="sandi">' + ik('key-round') + 'Ganti password</button>' +
-      '<button data-a="gelap">' + ik(gelap ? 'sun' : 'moon') + (gelap ? 'Mode terang' : 'Mode gelap') + '</button><button data-a="keluar" style="color:var(--c-merah)">' + ik('log-out') + 'Keluar</button>';
+      '<button data-a="ukuran">' + ik('zoom-in') + 'Ukuran tampilan <span class="redup kecil" style="margin-left:auto;padding-left:12px">' + esc(UkuranUi.label()) + '</span></button>' + '<button data-a="gelap">' + ik(gelap ? 'sun' : 'moon') + (gelap ? 'Mode terang' : 'Mode gelap') + '</button><button data-a="keluar" style="color:var(--c-merah)">' + ik('log-out') + 'Keluar</button>';
     document.body.appendChild(m);
     var tutup = function (e) { if (!e || !m.contains(e.target)) { m.remove(); document.removeEventListener('click', tutup); } };
     setTimeout(function () { document.addEventListener('click', tutup); }, 0);
@@ -100,6 +102,7 @@ var Shell = {
       var x = a.getAttribute('data-a');
       if (x === 'sandi') formGantiSandi(false);
       if (x === 'akun') formAkunSaya();
+      if (x === 'ukuran') formUkuranTampilan();
       if (x === 'keluar') $('#btn-keluar').click();
       if (x === 'gelap') { try { localStorage.setItem('smsp_gelap', gelap ? 'tidak' : 'ya'); } catch (er) { } App.terapkanSetting(App.setting); }
     };
@@ -129,7 +132,7 @@ function kartuRingkas(id, jenis, anchor) {
   var lama = $('.kartu-ringkas'); if (lama) lama.remove();
   var el = document.createElement('div'); el.className = 'kartu-ringkas';
   var r = anchor.getBoundingClientRect();
-  el.style.top = (r.bottom + window.scrollY + 6) + 'px'; el.style.left = Math.max(8, Math.min(r.left + window.scrollX, document.documentElement.clientWidth - 296)) + 'px';
+  el.style.top = (pxUi(r.bottom + window.scrollY) + 6) + 'px'; el.style.left = Math.max(8, Math.min(pxUi(r.left + window.scrollX), lebarUi() - 296)) + 'px';
   el.innerHTML = '<div class="sk" style="height:56px;width:56px;border-radius:50%"></div><div class="sk sk-baris"></div><div class="sk sk-baris" style="width:60%"></div>';
   document.body.appendChild(el);
   var tutup = function (e) { if (!el.contains(e.target)) { el.remove(); document.removeEventListener('mousedown', tutup); } };
@@ -180,3 +183,57 @@ function formAkunSaya() {
     sibuk(this, function () { return T('akun.ubah', p).then(function () { m.tutup(); Toast.sukses('Akun diperbarui.'); return Sesi.muatBoot().then(function () { Shell.tata = null; Router.tampilkan(); }); }, tampilGalat); });
   };
 }
+
+/* v1.2.1 — pilih ukuran tampilan untuk perangkat ini */
+function formUkuranTampilan() {
+  var tombol = function () {
+    var m = UkuranUi.mode();
+    return UkuranUi.PILIHAN.map(function (x) { return '<button type="button" data-uk="' + x[0] + '" class="' + (x[0] === m ? 'aktif' : '') + '">' + esc(x[1]) + '</button>'; }).join('');
+  };
+  var md = Modal.buka({ judul: 'Ukuran tampilan', isi:
+    '<p class="redup">Berlaku untuk browser di perangkat ini saja. <b>Otomatis</b> memperkecil tampilan di laptop/PC yang memakai skala layar Windows 125% atau 150%, sehingga ukurannya sama seperti zoom browser 80% atau 67%. HP dan tablet tetap 100%.</p>' +
+    '<div class="segmen" id="uk-pil">' + tombol() + '</div>' +
+    '<p class="redup kecil mt16" id="uk-info"></p>' });
+  var info = function () { $('#uk-info', md.el).textContent = 'Sekarang: ' + Math.round(UkuranUi.z * 100) + '% · zoom browser sebaiknya 100% (tekan Ctrl+0).'; };
+  info();
+  $('#uk-pil', md.el).onclick = function (e) {
+    var b = e.target.closest('[data-uk]'); if (!b) return;
+    UkuranUi.pilih(b.getAttribute('data-uk')); this.innerHTML = tombol(); info();
+  };
+}
+
+/* v1.2.1 — tabel utama halaman bergulir di tempatnya sendiri: pencarian, filter, tombol, dan judul kolom
+   tetap terlihat; hanya baris data yang naik-turun. Hanya bila halaman berisi satu tabel dan layar cukup lebar. */
+var PasTabel = {
+  isi: null, obs: null, t: 0,
+  pasang: function () {
+    var isi = $('#isi'), self = this; if (!isi || isi === this.isi) return;
+    this.isi = isi; if (this.obs) this.obs.disconnect();
+    if (window.MutationObserver) { this.obs = new MutationObserver(function () { self.jadwal(); }); this.obs.observe(isi, { childList: true, subtree: true }); }
+    if (!this._dengar) { this._dengar = 1; window.addEventListener('resize', function () { self.jadwal(); }); window.addEventListener('ukuranui', function () { self.jadwal(); }); }
+    this.jadwal();
+  },
+  jadwal: function () { var self = this; clearTimeout(this.t); this.t = setTimeout(function () { self.atur(); }, 80); },
+  atur: function () {
+    var isi = this.isi; if (!isi || !document.body.contains(isi)) return;
+    var semua = $$('.tbl-wrap', isi).filter(function (w) { return !w.closest('.modal, .laci') && w.getClientRects().length; });
+    semua.forEach(function (w) { if (w.classList.contains('tbl-gulir')) { w.classList.remove('tbl-gulir'); w.style.maxHeight = ''; } });
+    if (semua.length !== 1 || lebarUi() <= 760) return;
+    var w = semua[0], hal = isi.lastElementChild; if (!hal || w.style.maxHeight) return;
+    var z = UkuranUi.z || 1, gs = getComputedStyle(isi), zi = isi.getBoundingClientRect(), r = w.getBoundingClientRect(), h = hal.getBoundingClientRect();
+    var bawah = Math.max(0, h.bottom - r.bottom);                                         // isi di bawah tabel (nomor halaman, dll.)
+    var ruang = zi.height - (parseFloat(gs.paddingTop) + parseFloat(gs.paddingBottom)) * z;    // tinggi tampak area isi
+    var tersedia = ruang - (r.top - h.top) - bawah - 6 * z;                                   // tinggi tampak yang tersisa untuk tabel
+    if (tersedia >= 260 * z && r.height > tersedia + 4) { w.style.maxHeight = Math.floor(pxUi(tersedia)) + 'px'; w.classList.add('tbl-gulir'); }
+  }
+};
+
+/* v1.2.1 — peringatan bila kode Apps Script (backend) lebih lama dari tampilan (frontend) */
+function versiBeda(vs) { var a = String(vs || '').split('.'), b = VERSI_APP.split('.'); return !!vs && (a[0] !== b[0] || a[1] !== b[1]); }
+function pitaVersiServer(b) {
+  var vs = b && b.server && b.server.versi;
+  if (!versiBeda(vs) || !Sesi.boleh('pengaturan.lihat')) return '';
+  return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span><b>Backend Apps Script masih versi ' + esc(vs) + ', tampilan sudah versi ' + esc(VERSI_APP) + '.</b> ' +
+    'Menu dan fitur baru belum muncul sampai backend diperbarui: ganti/tambah berkas .gs, jalankan <b>migrasiSkema</b>, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>.</span></div>';
+}
+

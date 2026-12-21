@@ -5,7 +5,39 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.2.0';
+var VERSI_APP = '1.2.1';
+
+/* ================= UKURAN TAMPILAN (per perangkat) =================
+   Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
+   (sama seperti zoom browser 80%/67%) sehingga ukurannya sama dengan desain asli. HP, tablet
+   tegak, dan layar Retina (skala 200%) tetap 100%. Pengguna bisa memilih ukuran sendiri. */
+var UkuranUi = {
+  PILIHAN: [['auto', 'Otomatis'], ['0.67', '67%'], ['0.75', '75%'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%'], ['1.1', '110%']],
+  z: 1,
+  mode: function () { try { return localStorage.getItem('smsp_ukuran') || 'auto'; } catch (e) { return 'auto'; } },
+  hitung: function (mode) {
+    var lebar = window.innerWidth || 1280, dpr = window.devicePixelRatio || 1;
+    if (lebar < 1000) return 1;                                     // HP & tablet tegak: tidak diperkecil
+    if (mode && mode !== 'auto') return Math.max(0.5, Math.min(1.5, Number(mode) || 1));
+    if (dpr >= 2 || dpr <= 1) return 1;
+    return Math.max(0.67, Math.min(1, Math.round(100 / dpr) / 100));
+  },
+  terapkan: function () {
+    var z = this.hitung(this.mode());
+    if (z === this.z && document.documentElement.style.getPropertyValue('--zm')) return;
+    this.z = z; document.documentElement.style.setProperty('--zm', String(z));
+    document.documentElement.classList.toggle('dizoom', z !== 1);
+    try { window.dispatchEvent(new Event('ukuranui')); } catch (e) { }
+  },
+  pilih: function (mode) { try { if (mode === 'auto') localStorage.removeItem('smsp_ukuran'); else localStorage.setItem('smsp_ukuran', mode); } catch (e) { } this.z = 0; this.terapkan(); },
+  label: function () { var m = this.mode(), p = this.PILIHAN.filter(function (x) { return x[0] === m; })[0]; return (p ? p[1] : 'Otomatis') + (m === 'auto' ? ' (' + Math.round(this.z * 100) + '%)' : ''); }
+};
+/** Koordinat layar (getBoundingClientRect, clientX) → px CSS di dalam tampilan yang diperkecil */
+function pxUi(v) { return v / (UkuranUi.z || 1); }
+/** Lebar tampilan dalam px CSS (untuk keputusan tata letak di JS) */
+function lebarUi() { return (window.innerWidth || 1280) / (UkuranUi.z || 1); }
+UkuranUi.terapkan();
+window.addEventListener('resize', function () { UkuranUi.terapkan(); });
 
 /* ================= UTILITAS ================= */
 function $(s, el) { return (el || document).querySelector(s); }

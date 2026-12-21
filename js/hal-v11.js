@@ -484,7 +484,7 @@ function studioDesain(ctx) {
       kanvas.setPointerCapture(e.pointerId);
     });
     kanvas.addEventListener('pointermove', function (e) {
-      if (!seret) return; var u = ukuranDesain(d), el = d.elemen[seret.i], f = skala * MM_PX, dx = (e.clientX - seret.x0) / f, dy = (e.clientY - seret.y0) / f;
+      if (!seret) return; var u = ukuranDesain(d), el = d.elemen[seret.i], f = skala * MM_PX, dx = pxUi(e.clientX - seret.x0) / f, dy = pxUi(e.clientY - seret.y0) / f;
       if (seret.lebar) { el.w = Math.max(5, Math.min(u.w - el.x, Math.round((seret.w + dx) * 2) / 2)); seret.t.style.width = el.w + 'mm'; }
       else { el.x = Math.max(-el.w + 5, Math.min(u.w - 5, Math.round((seret.x + dx) * 2) / 2)); el.y = Math.max(0, Math.min(u.h - 3, Math.round((seret.y + dy) * 2) / 2)); seret.t.style.left = el.x + 'mm'; seret.t.style.top = el.y + 'mm'; }
       seret.gerak = true;

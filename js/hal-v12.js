@@ -58,12 +58,14 @@ function bukaRinciDash(id, seg, filter) {
     gambar();
   }, function (er) { if (!m.tertutup) m.el.querySelector('.modal-isi').innerHTML = kosong('lock', 'Rincian tidak bisa dibuka', esc(er.message)); });
 }
+var DASH_V11 = Hal.dashboard;   // dipakai bila backend belum versi 1.2 (data dashboard bentuk lama)
 Router.daftar('dashboard', {
   judul: 'Dashboard Admin', sub: 'Utama / Ringkasan Operasional', izin: 'dashboard.lihat', kerangka: 'dashboard',
   muat: function () { return [['dash.data', filterDash((HST['#/dashboard'] || {}).filter)]]; },
   render: function (ctx) {
     var st = ctx.st; st.filter = st.filter || {};
     return Q('dash.data', filterDash(st.filter)).then(function (d) {
+      if (!d || !d.katalog || !d.tata) return DASH_V11 && DASH_V11.render ? DASH_V11.render.call(DASH_V11, ctx) : (ctx.el.innerHTML = kosong('cloud-off', 'Dashboard belum siap', 'Backend Apps Script belum diperbarui ke versi 1.2.'));
       if (ctx.basi()) return;
       var me = Sesi.boot.me, n = App.sekarang(), masuk = me.loginPada ? new Date(me.loginPada) : null;
       var aksi = [['user-plus', 'navy', 'Tambah ' + istilah('SISWA'), 'Input Baru', '#/siswa-form', 'btn-navy', 'siswa.tambah'], ['link', 'emas', 'Buat Link Pendaftaran', 'Bagikan Link', '#/link?baru=1', 'btn-emas', 'link.kelola'],
