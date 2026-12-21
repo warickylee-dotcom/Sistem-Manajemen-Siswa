@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.1.0';
+var VERSI_APP = '1.2.0';
 
 /* ================= UTILITAS ================= */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -142,7 +142,8 @@ function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BA
 aksiBaca('auth.boot dash.data siswa.list siswa.get siswa.nik program.list program.get instruktur.list instruktur.get link.list publik.link publik.branding nik.list absen.status absensi.rekap laporan.list ' +
   'tagihan.list tagihan.get tagihan.saya sertifikat.list sertifikat.saya sertifikat.cetak publik.verifikasi penempatan.data pendataan.riwayat pendataan.kandidat blast.penerima blast.riwayat template.list ' +
   'user.list user.aktivitas master.list pengaturan.get audit.list backup.list cek.data panduan.list cv.data portal.beranda portal.profil pelatihan.saya kelas.list cari.semua profil.ringkas profil.lengkap berkas.lihat ' +
-  'ttd.list desain.list desain.get surat.list surat.cetak unggahan.list siswa.imporPindai');
+  'ttd.list desain.list desain.get surat.list surat.cetak unggahan.list siswa.imporPindai ' +
+  'dash.rinci logo.list ai.list ai.katalog psikotes.paket.list psikotes.soal.list psikotes.sesi.list psikotes.hasil psikotes.kelas psikotes.akses.list psikotes.saya tdok.list tdok.terbit');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -387,7 +388,7 @@ var Router = {
     var selesai = false, skel = null;
     if (!opsi.diam && !opsi.muatUlang) skel = setTimeout(function () { if (!selesai && seq === self.seq) { wadah.innerHTML = '<div class="isi-hal">' + kerangka(def.kerangka) + '</div>'; } }, 90);
     if (opsi.muatUlang) wadah.classList.add('meredup');
-    var gulir = opsi.diam ? window.scrollY : 0;
+    var gulir = opsi.diam ? ambilGulir() : 0;
     var ctx = { el: el, args: r.args, q: r.q, id: r.id, seq: seq, st: HST[r.hash] = HST[r.hash] || {},
       basi: function () { return seq !== self.seq; }, nanti: function (fn) { ctx._nanti.push(fn); }, _nanti: [],
       segarkan: function () { Router.tampilkan({ muatUlang: true }); } };
@@ -395,7 +396,7 @@ var Router = {
       selesai = true; clearTimeout(skel); wadah.classList.remove('meredup');
       if (ctx.basi()) return;
       wadah.innerHTML = ''; wadah.appendChild(el);
-      if (opsi.diam) { el.classList.remove('isi-hal'); window.scrollTo(0, gulir); } else if (!opsi.muatUlang) window.scrollTo(0, 0);
+      if (opsi.diam) { el.classList.remove('isi-hal'); aturGulir(gulir); } else if (!opsi.muatUlang) aturGulir(0);
       ctx._nanti.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
       Berkas.pasang(el); Shell.pasangNama(el);
     }, function (er) {
@@ -409,6 +410,10 @@ var Router = {
 };
 function halamanAwal() { var m = Sesi.boot && Sesi.boot.menu; return m && m.length ? m[0].id : 'login'; }
 function kosong(ikon, judul, pesan, cta) { return '<div class="kosong"><div class="ilust">' + ik(ikon, 's32') + '</div><h4>' + esc(judul) + '</h4><p>' + (pesan || '') + '</p>' + (cta || '') + '</div>'; }
+/** Area yang bergulir: di dalam aplikasi hanya #isi (menu & bilah atas diam); di halaman publik seluruh jendela */
+function areaGulir() { return document.querySelector('.app > #isi'); }
+function ambilGulir() { var a = areaGulir(); return a ? a.scrollTop : window.scrollY; }
+function aturGulir(y) { var a = areaGulir(); if (a) a.scrollTop = y; else window.scrollTo(0, y); }
 function kerangka(jenis) {
   if (jenis === 'dashboard') return '<div class="sk" style="height:200px;border-radius:20px"></div><div class="grid g4 mt24">' + '<div class="sk sk-kartu"></div>'.repeat(4) + '</div><div class="grid g2 mt24"><div class="sk" style="height:260px;border-radius:16px"></div><div class="sk" style="height:260px;border-radius:16px"></div></div>';
   if (jenis === 'form') return '<div class="kartu"><div class="sk sk-judul"></div>' + '<div class="grid g2">' + '<div><div class="sk sk-baris" style="width:30%"></div><div class="sk" style="height:44px;border-radius:22px"></div></div>'.repeat(6) + '</div></div>';

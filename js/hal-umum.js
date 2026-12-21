@@ -261,7 +261,7 @@ function formulirPublik(ctx, L, token) {
   var wajibDok = ins ? ['KTP', 'Pas foto'] : L.dokumen_wajib;
   var isiLangkah = function (i) {
     if (ins) return [F.render(specIns, draf), F.render(specIns2, draf), dokumenHtml(), persetujuanHtml()][i];
-    return [F.render(sp.biodata, draf), F.render(sp.alamat, draf) + '<h4 class="mt24 mb8">Kontak darurat</h4>' + ulangHtml('kontak_darurat', draf.kontak_darurat || [{}], L.master),
+    return [(L.ocr ? kotakOcrKtp() : '') + F.render(sp.biodata, draf), F.render(sp.alamat, draf) + '<h4 class="mt24 mb8">Kontak darurat</h4>' + ulangHtml('kontak_darurat', draf.kontak_darurat || [{}], L.master),
       F.render(sp.pendidikan, draf) + '<h4 class="mt24 mb8">Riwayat kerja <span class="redup kecil">(boleh dikosongkan bila belum pernah bekerja)</span></h4>' + ulangHtml('riwayat_kerja', draf.riwayat_kerja || [], L.master),
       F.render(sp.cv, draf) + '<h4 class="mt24 mb8">Keterampilan, bahasa, sertifikasi, media sosial</h4>' + ulangHtml('cv', draf.cv || [{ jenis: 'keterampilan' }, { jenis: 'bahasa' }], L.master), dokumenHtml(), persetujuanHtml()][i];
   };
@@ -289,6 +289,10 @@ function formulirPublik(ctx, L, token) {
     var isi = $('#lk-isi', ctx.el); isi.innerHTML = '<h3 class="mb16">' + esc(langkah[st.l]) + '</h3>' + isiLangkah(st.l);
     var spec = ins ? [specIns, specIns2, [], []][st.l] : [sp.biodata, sp.alamat, sp.pendidikan, sp.cv, [], []][st.l];
     F.ikat(isi, spec, draf); ikatUlang(isi, L.master); pasangUnggah(isi);
+    if (!ins && L.ocr && st.l === 0) pasangOcrKtp(isi, function (g) { return T('publik.ocrKtp', { token: token, gambar: g }, { batasMs: 90000 }); }, function (nilai, foto) {   // v1.2.0: baca KTP otomatis
+      simpanLangkah(); Object.assign(draf, nilai); if (dokumen.indexOf('KTP') > -1) berkas['dok-KTP'] = foto; st.ocrKunci = Object.keys(nilai); gambar();
+    }, L.master);
+    if (st.ocrKunci) tandaiDiisiAi(isi, st.ocrKunci);
     $$('[data-unggah]', isi).forEach(function (k) { var d = berkas[k.getAttribute('data-unggah')]; if (d) { k._data = d; k.classList.add('terisi'); k.classList.remove('wajib-kosong'); $('.pratinjau', k).innerHTML = /^data:image/.test(d) ? '<img class="pratinjau" alt="" src="' + d + '">' : ik('file-check'); } });
     var ba = $('#buat-akun', isi); if (ba) ba.onchange = function () { $('#akun-otp', isi).classList.toggle('sembunyi', !ba.checked); };
     var ko = $('#kirim-otp', isi); if (ko) ko.onclick = function () { sibuk(ko, function () { return T('publik.otpKirim', { token: token, email: draf.email, nama: draf.nama }).then(function () { Toast.sukses('Kode dikirim ke ' + draf.email); }, tampilGalat); }); };

@@ -50,7 +50,17 @@ var Shell = {
     document.addEventListener('click', function (e) { var sb = $('#sb'); if (sb && sb.classList.contains('buka') && !e.target.closest('#sb')) sb.classList.remove('buka'); });
     $('#sb').addEventListener('click', function (e) { if (e.target.closest('a')) $('#sb').classList.remove('buka'); });
     var nav = $('.sb-menu'), ujung = function () { nav.classList.toggle('ujung', nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 4); };
-    nav.addEventListener('scroll', ujung, { passive: true }); setTimeout(ujung, 50);
+    if (Shell._navGulir) nav.scrollTop = Shell._navGulir;   // posisi menu tetap walau kerangka digambar ulang
+    nav.addEventListener('scroll', function () { Shell._navGulir = nav.scrollTop; ujung(); }, { passive: true }); setTimeout(ujung, 50);
+    // menu melayang (aksi baris, kartu ringkas) ditutup saat isi digulir, karena posisinya terikat ke layar
+    /* Popup (kartu ringkas, menu titik tiga) ditutup bila isi benar-benar digulir; gulir kecil otomatis saat klik diabaikan */
+    var dasarGulir = null;
+    $('#isi').addEventListener('scroll', function () {
+      var isi = this, pop = $$('body > .menu-pop, body > .kartu-ringkas').filter(function (m) { return m.id !== 'menu-akun'; });
+      if (!pop.length) { dasarGulir = null; return; }
+      if (dasarGulir === null) { dasarGulir = isi.scrollTop; return; }
+      if (Math.abs(isi.scrollTop - dasarGulir) > 48) { pop.forEach(function (m) { m.remove(); }); dasarGulir = null; }
+    }, { passive: true });
     $('#btn-akun').onclick = function (e) { e.stopPropagation(); Shell.menuAkun(this); };
     var cg = $('#cari-global'); if (cg) cg.onsubmit = function (e) { e.preventDefault(); var q = this.q.value.trim(); if (q) Router.ke('#/cari?q=' + encodeURIComponent(q)); };
     this.mulaiJam();
@@ -61,7 +71,8 @@ var Shell = {
     var t = peta[id] || id;
     $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === t); });
     var akt = $('.sb-menu a.aktif'), nav = $('.sb-menu');
-    if (akt && nav) { var r = akt.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (r.top < n.top + 20 || r.bottom > n.bottom - 24) nav.scrollTop += r.top - n.top - n.height / 2 + r.height / 2; }
+    // menu tidak digeser-geser: hanya bila menu aktif sama sekali tidak terlihat (mis. dibuka dari pencarian), gulir secukupnya
+    if (akt && nav) { var r = akt.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (r.bottom <= n.top || r.top >= n.bottom) { nav.scrollTop += r.top < n.top ? r.top - n.top - 8 : r.bottom - n.bottom + 8; Shell._navGulir = nav.scrollTop; } }
   },
   mulaiJam: function () {
     clearInterval(this.jamTimer);
