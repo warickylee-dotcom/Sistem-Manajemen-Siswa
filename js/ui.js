@@ -416,6 +416,9 @@ var Cetak = {
     var st = Object.assign({ kertas: 'A4', orientasi: 'portrait', margin: 'Narrow' }, o.opsi || {});
     var bisaTtd = !!(o.ttd && (Sesi.boleh('cetak.stempel') || (Sesi.boot && Sesi.boot.me.id_berkas_ttd))), daftarTtd = [], bolehStempel = Sesi.boleh('cetak.stempel');
     st.idTtd = o.ttd && o.ttd.awal ? o.ttd.awal : ''; st.stempel = !!(o.ttd && o.ttd.stempel); st.ttd = null; st.bisaTtd = bisaTtd; st.ttdSiap = false; st.bolehStempel = bolehStempel;
+    /* v1.4.2: tampilan cetak per jenis dokumen (besar logo & tanda tangan, huruf, warna tulisan) */
+    var kunciGaya = kunciGayaCetak(o), bolehGaya = Sesi.boleh('cetak.stempel') || Sesi.boleh('pengaturan.ubah');
+    st.gaya = gayaCetak(kunciGaya); if (st.gaya.huruf && typeof muatFontSertifikat === 'function') muatFontSertifikat();
     var el = document.createElement('div'); el.className = 'cetak-layar';
     el.innerHTML = '<div class="cetak-alat"><button class="btn btn-hantu kecil" data-x="tutup">' + ik('arrow-left') + ' Kembali</button><b class="tumbuh potong">' + esc(o.judul) + '</b>' +
       (o.kunciKertas ? '' : '<select class="inp kecil" data-o="kertas">' + Object.keys(KERTAS).map(function (k) { return '<option' + (k === st.kertas ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
@@ -424,7 +427,9 @@ var Cetak = {
       (bisaTtd ? '<select class="inp kecil" data-o="idTtd" title="Penanda tangan"><option value="">' + (bolehStempel ? 'Tanpa tanda tangan' : 'Penanda tangan bawaan dokumen') + '</option></select>' + (bolehStempel ? '<label class="cek kecil" title="Stempel"><input type="checkbox" data-o="stempel"' + (st.stempel ? ' checked' : '') + '> Stempel</label>' + pilihStempelCetak() : '') + '<span class="baris kecil" data-ukuran-stempel hidden><input type="range" min="20" max="55" step="1" data-o="stempelW" aria-label="Ukuran stempel" style="width:90px"></span>' : '') +
       (o.xlsx ? '<button class="btn btn-garis kecil" data-x="xlsx">' + ik('file-spreadsheet') + ' Excel</button>' : '') +
       (o.pdf ? '<button class="btn btn-garis kecil" data-x="pdf" title="PDF dengan penanda (bookmark) per bagian">' + ik('download') + ' Unduh PDF</button>' + (o.pdf.zip ? '<button class="btn btn-garis kecil" data-x="zip" title="Satu PDF untuk setiap orang, dikemas dalam ZIP">' + ik('folder-down') + ' ZIP per orang</button>' : '') : '') +
+      '<button class="btn btn-garis kecil" data-x="gaya" title="Besar logo, tanda tangan & stempel, jenis huruf, warna tulisan">' + ik('sliders-horizontal') + ' Tampilan</button>' +
       '<button class="btn btn-emas kecil" data-x="cetak">' + ik('printer') + ' Cetak / PDF</button><span class="redup kecil" data-info></span></div>' +
+      '<div class="cetak-gaya" hidden></div>' +
       (bisaTtd ? '<div class="pita-info kecil" data-tip-stempel hidden style="margin:8px 16px 0">' + ik('move', 's16') + '<span>Geser stempel di pratinjau agar pas menimpa tanda tangan. Posisinya disimpan untuk dokumen jenis ini.</span></div>' : '') +
       (bisaTtd ? '<div class="pita-info kecil pita-izin" data-izin-stempel hidden style="margin:8px 16px 0"></div>' : '') +
       '<div class="cetak-area"></div>';
@@ -482,6 +487,7 @@ var Cetak = {
       st.campur = campur;
       $('.cetak-area', el).innerHTML = hal.map(function (x, i) { var or = x.orientasi || st.orientasi, d = dimensi(or); return '<div class="lembar" data-or="' + or + '" data-h="' + d.h + '" style="width:' + d.w + 'mm;height:' + d.h + 'mm;padding:' + m + 'mm;--mlb:' + m + 'mm"><div class="lembar-isi">' + x.isi + '</div>' + (o.tanpaKaki ? '' : '<div class="kaki-cetak" style="padding:0 ' + m + 'mm">' + kakiCetak(i + 1, hal.length) + '</div>') + '</div>'; }).join('');
       $('[data-info]', el).textContent = hal.length + ' halaman' + (campur ? ' · portrait & landscape' : '');
+      terapkanGayaCetak($('.cetak-area', el), st.gaya);
       Berkas.pasang(el);
       if (!o.tanpaPas) { pasLembar(el, h, m); $$('.lembar img', el).forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { pasLembar(el, h, m); geserTitik(); }, { once: true }); }); }
       pasangTtdLepas();
@@ -489,6 +495,44 @@ var Cetak = {
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(geserTitik);
       if (o.setelahGambar) try { o.setelahGambar(el, st); } catch (er) { console.error(er); }   // v1.4.0: mis. pilihan kolom
     };
+    /* v1.4.2: panel Tampilan */
+    var simpanGaya = debounce(function (semua) {
+      if (!bolehGaya) return;
+      T('cetak.gaya', { dok: kunciGaya, gaya: st.gaya, semua: !!semua }, { diam: true }).then(function (r) { App.setting.GAYA_CETAK = JSON.stringify(r || {}); if (semua) Toast.sukses('Tampilan dipakai untuk semua jenis dokumen.'); }, function (er) { Toast.galat(er.message || 'Tampilan gagal disimpan.'); });
+    }, 700);
+    var panelGaya = function () {
+      var p = $('.cetak-gaya', el); if (!p.hidden) { p.hidden = true; return; }
+      var g = st.gaya, pct = function (v) { return Math.round((Number(v) || 1) * 100); };
+      var geser = function (k, label, nilai, min, max) { return '<label class="cg-isian"><span>' + label + ' <b data-gv="' + k + '">' + nilai + (k === 'stempel' ? ' mm' : '%') + '</b></span><input type="range" data-g="' + k + '" min="' + min + '" max="' + max + '" step="' + (k === 'stempel' ? 1 : 5) + '" value="' + nilai + '"></label>'; };
+      var adaStempel = bisaTtd && bolehStempel && st.stempel && st.ttd && st.stempelBerkas;
+      p.innerHTML = '<div class="cg-baris">' + geser('logo', 'Besar logo', pct(g.logo), 50, 200) + geser('ttd', 'Besar tanda tangan', pct(g.ttd), 50, 200) +
+        (adaStempel ? geser('stempel', 'Besar stempel', posisi().w, 20, 55) : '') +
+        '<label class="cg-isian"><span>Jenis huruf</span><select class="inp kecil" data-g="huruf"><option value="">Bawaan dokumen</option>' + FONT_DOKUMEN.map(function (f) { return '<option' + (f === g.huruf ? ' selected' : '') + ' style="font-family:\'' + f + '\'">' + f + '</option>'; }).join('') + '</select></label>' +
+        '<label class="cg-isian"><span>Warna tulisan</span><span class="baris" style="gap:6px"><input type="color" data-g="warna" value="' + (g.warna || '#111827') + '"><label class="cek kecil"><input type="checkbox" data-g="warnaAsli"' + (g.warna ? '' : ' checked') + '> Bawaan</label></span></label></div>' +
+        '<div class="cg-baris cg-kaki"><span class="redup kecil tumbuh">' + (bolehGaya ? 'Tersimpan otomatis untuk dokumen jenis ini.' : 'Hanya untuk cetakan ini (menyimpan butuh izin stempel atau pengaturan).') + ' Besar stempel juga bisa diatur di sini saat stempel dipakai.</span>' +
+        '<button class="btn btn-hantu kecil" data-gx="reset">' + ik('rotate-ccw', 's14') + ' Kembalikan bawaan</button>' + (bolehGaya ? '<button class="btn btn-garis kecil" data-gx="semua">' + ik('copy', 's14') + ' Pakai untuk semua dokumen</button>' : '') + '<button class="btn btn-hantu kecil" data-gx="tutup" aria-label="Tutup">' + ik('x', 's14') + '</button></div>';
+      p.hidden = false;
+    };
+    el.addEventListener('input', function (e) {
+      var k = e.target.getAttribute('data-g'); if (!k) return;
+      var lbl = $('[data-gv="' + k + '"]', el);
+      if (k === 'logo' || k === 'ttd') { st.gaya[k] = Number(e.target.value) / 100; if (lbl) lbl.textContent = e.target.value + '%'; terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
+      else if (k === 'stempel') { if (lbl) lbl.textContent = e.target.value + ' mm'; var ps = posisi(); st.posStempel = { x: ps.x, y: ps.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (x) { x.style.width = e.target.value + 'mm'; }); var us = $('[data-o=stempelW]', el); if (us) us.value = e.target.value; simpanPosisi(); }
+      else if (k === 'warna') { st.gaya.warna = e.target.value; var c = $('[data-g=warnaAsli]', el); if (c) c.checked = false; terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
+    });
+    el.addEventListener('change', function (e) {
+      var k = e.target.getAttribute('data-g'); if (!k) return;
+      if (k === 'huruf') { st.gaya.huruf = e.target.value; if (st.gaya.huruf && typeof muatFontSertifikat === 'function') muatFontSertifikat(); }
+      if (k === 'warnaAsli') st.gaya.warna = e.target.checked ? '' : ($('[data-g=warna]', el) || {}).value || '#111827';
+      if (k === 'stempel') return;
+      gambar(); simpanGaya();
+    });
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-gx]'); if (!b) return; var a = b.getAttribute('data-gx'), p = $('.cetak-gaya', el);
+      if (a === 'tutup') { p.hidden = true; return; }
+      if (a === 'reset') { st.gaya = { logo: 1, ttd: 1, huruf: '', warna: '' }; gambar(); simpanGaya(); p.hidden = true; panelGaya(); return; }
+      if (a === 'semua') konfirmasi('Pakai untuk semua dokumen?', 'Besar logo & tanda tangan, jenis huruf, dan warna tulisan ini akan dipakai di semua jenis dokumen, menggantikan pengaturan per dokumen yang sudah ada.', { ya: 'Pakai untuk semua' }).then(function (y) { if (y) simpanGaya(true); });
+    });
     /* v1.4.0: izin stempel per dokumen */
     var cekIzin = function () {
       if (st.memeriksaIzin) return; st.memeriksaIzin = true;
@@ -555,6 +599,7 @@ var Cetak = {
       if (!seret) return; seret.im.classList.remove('diseret'); seret = null; if (st.posStempel) simpanPosisi(); });
     el.addEventListener('input', function (e) { if (e.target.getAttribute('data-o') === 'stempelW') { var p = posisi(); st.posStempel = { x: p.x, y: p.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (s) { s.style.width = e.target.value + 'mm'; }); simpanPosisi(); } });
     el.addEventListener('change', function (e) {
+      if (e.target.closest('.cetak-gaya')) return;   // v1.4.2: panel Tampilan punya penangan sendiri
       var k = e.target.getAttribute('data-o'); if (k === 'stempelW') return;
       if (k === 'stempel') { st.stempel = e.target.checked; gambar(); return; }   // v1.4.0: gambar ulang agar izin stempel ikut diperiksa
       if (k === 'idStempel') { st.idStempel = e.target.value; gambar(); return; }
@@ -564,6 +609,7 @@ var Cetak = {
       var x = e.target.closest('[data-x]'); if (!x) return; var a = x.getAttribute('data-x');
       if (a === 'tutup') { el.remove(); document.body.style.overflow = ''; Cetak.stAktif = null; }
       if (a === 'izin-minta') mintaIzin();
+      if (a === 'gaya') panelGaya();
       if (a === 'izin-cek') { st.izin = null; gambar(); }
       if ((a === 'pdf' || a === 'zip') && typeof unduhPdfCetak === 'function') { catatPakai(a); unduhPdfCetak(el, o, a, x); }   // v1.3.0 (+ arsip stempel v1.4.0)
       if (a === 'cetak') {
@@ -584,12 +630,39 @@ var Cetak = {
     return { segarkan: gambar, st: st, el: el };
   }
 };
+/* v1.4.2: tampilan cetak per jenis dokumen — besar logo & tanda tangan, jenis huruf, warna tulisan */
+var FONT_DOKUMEN = ['Inter', 'Plus Jakarta Sans', 'Arial', 'Calibri', 'Tahoma', 'Verdana', 'Times New Roman', 'Georgia', 'Cambria', 'Book Antiqua', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Raleway', 'Merriweather', 'Lora', 'Playfair Display', 'Libre Baskerville', 'Cormorant Garamond', 'EB Garamond', 'Cinzel', 'Oswald', 'Great Vibes', 'Dancing Script', 'Courier New'];
+function kunciGayaCetak(o) {
+  if (o.jenisDok) return o.jenisDok;
+  if (o.ttd && o.ttd.dok && o.ttd.dok !== 'umum') return o.ttd.dok;
+  var j = String(o.judul || 'umum').split(/ — | · |\(/)[0].trim();
+  if (/^cv\b/i.test(j)) j = 'cv'; else if (/^berkas lengkap/i.test(j)) j = 'berkas-lengkap';
+  return j.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'umum';
+}
+function gayaCetak(kunci) {
+  var a = {}; try { a = JSON.parse(App.set('GAYA_CETAK') || '{}') || {}; } catch (e) { }
+  return Object.assign({ logo: 1, ttd: 1, huruf: '', warna: '' }, a.bawaan || {}, a[kunci] || {});
+}
+function gelapWarna(c) { var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ''); if (!m || (m[4] !== undefined && Number(m[4]) < .5)) return false; return (.2126 * m[1] + .7152 * m[2] + .0722 * m[3]) / 255 < .45; }
+/** Terapkan tampilan ke area cetak. Warna hanya mengganti tulisan berwarna gelap (tulisan putih di pita berwarna tetap terbaca). */
+function terapkanGayaCetak(area, g, langsung) {
+  if (!area) return; g = g || {};
+  area.style.setProperty('--skala-logo', String(Number(g.logo) || 1)); area.style.setProperty('--skala-ttd', String(Number(g.ttd) || 1));
+  area.classList.toggle('dok-huruf', !!g.huruf); if (g.huruf) area.style.setProperty('--dok-huruf', "'" + g.huruf + "', 'Inter', Arial, sans-serif"); else area.style.removeProperty('--dok-huruf');
+  $$('[data-seimbang]', area).forEach(function (im) { if (im.complete) seimbangLogo(im); });
+  $$('[data-warna-asli]', area).forEach(function (x) { var a = x.getAttribute('data-warna-asli'); x.style.removeProperty('color'); if (a) x.style.setProperty('color', a); x.removeAttribute('data-warna-asli'); });
+  if (!g.warna) return;
+  $$('.lembar, .lembar *', area).forEach(function (x) {
+    if (x.closest('svg') || x.tagName === 'IMG') return;
+    if (gelapWarna(getComputedStyle(x).color)) { x.setAttribute('data-warna-asli', x.style.getPropertyValue('color') || ''); x.style.setProperty('color', g.warna, 'important'); }
+  });
+}
 /** Blok tanda tangan untuk dokumen: tanggal & tempat, nama perusahaan, gambar tanda tangan (bila dipilih), nama & jabatan */
 /** Penanda tangan yang dipakai dokumen: pilihan di toolbar (peran berizin), selain itu data bawaan dokumen */
 function ttdDipakai(st, cadangan) { return st && st.bisaTtd ? (st.ttdSiap ? (st.ttd || (st.bolehStempel ? null : cadangan || null)) : cadangan) : (cadangan || null); }
 function blokTandaTangan(st, o) {
   o = o || {}; var t = st && st.ttd;
-  var gbr = t && t.id_berkas_ttd ? '<img alt="" data-berkas="' + esc(t.id_berkas_ttd) + '" style="max-height:1.9cm;max-width:5cm">' : (o.ttdData ? '<img alt="" src="' + o.ttdData + '" style="max-height:1.9cm;max-width:5cm">' : '');
+  var gbr = t && t.id_berkas_ttd ? '<img alt="" class="ttd-gbr" data-berkas="' + esc(t.id_berkas_ttd) + '" style="max-height:1.9cm;max-width:5cm">' : (o.ttdData ? '<img alt="" src="' + o.ttdData + '" style="max-height:1.9cm;max-width:5cm">' : '');
   var nama = t ? t.nama : (o.nama || App.set('DIREKTUR') || '(.................................)'), jab = t ? t.jabatan : (o.jabatan || 'Pimpinan');
   return '<div style="text-align:center;min-width:6cm;font-size:' + (o.ukuran || '10.5pt') + '">' + (o.atas || '') + '<div data-titik-stempel style="height:2cm;display:flex;align-items:center;justify-content:center">' + gbr + '</div><b><u>' + esc(nama) + '</u></b><br>' + esc(jab) + '</div>';
 }
@@ -634,8 +707,10 @@ function kopSurat(sub, jenis, opsi) {
 function seimbangLogo(im) {
   var nw = im.naturalWidth, nh = im.naturalHeight; if (!nw || !nh) return;
   var r = nw / nh, sk = Math.max(0.6, Math.min(1.6, Number(im.getAttribute('data-skala')) || 1)), hMaks = Number(im.getAttribute('data-seimbang')) || 22;
-  var luas = 300 * sk * sk, h = Math.sqrt(luas / r), w = h * r;
-  h = Math.max(8, Math.min(Math.min(20, hMaks), h)); w = h * r; if (w > 40) { w = 40; h = w / r; }
+  /* v1.4.2: tinggi logo di Kop Surat dan "Besar logo" di layar cetak ikut berlaku (sebelumnya dibatasi 20 mm). Bawaan (22 mm, 100%) sama persis dengan sebelumnya. */
+  var g = Number(getComputedStyle(im).getPropertyValue('--skala-logo')) || 1, f = Math.max(1, hMaks / 22) * g;
+  var luas = 300 * sk * sk * f * f, h = Math.sqrt(luas / r), w = h * r;
+  h = Math.max(8 * g, Math.min(Math.min(20 * f, hMaks * g), h)); w = h * r; if (w > 40 * f) { w = 40 * f; h = w / r; }
   im.style.height = h.toFixed(1) + 'mm'; im.style.width = w.toFixed(1) + 'mm'; im.style.maxWidth = 'none';
 }
 document.addEventListener('load', function (e) { var t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-seimbang')) seimbangLogo(t); }, true);

@@ -1,6 +1,6 @@
 /* Service worker: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu; API Apps Script TIDAK pernah di-cache.
    Naikkan VERSI setiap rilis agar pengguna mendapat versi baru. */
-var VERSI = 'smsp-1.4.1';
+var VERSI = 'smsp-1.4.2';
 var ASET = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/ikon.js', 'js/wilayah.js', 'js/qr.js', 'js/inti.js', 'js/shell.js', 'js/ui.js', 'js/hal-umum.js', 'js/hal-admin1.js', 'js/hal-admin2.js', 'js/hal-admin3.js', 'js/hal-admin4.js', 'js/hal-v11.js', 'js/ai-setup.js', 'js/struk.js', 'js/cv-v12.js', 'js/hal-v12.js', 'js/hal-v13.js', 'js/hal-v14.js', 'js/hal-v141.js', 'js/hal-portal.js', 'js/cetak.js', 'js/app.js',
   'assets/logo.png', 'assets/login.webp', 'assets/dashboard.webp', 'assets/siswa.webp', 'assets/fonts/inter-400.woff2', 'assets/fonts/inter-500.woff2', 'assets/fonts/inter-600.woff2', 'assets/fonts/inter-700.woff2', 'assets/fonts/jakarta-600.woff2', 'assets/fonts/jakarta-700.woff2', 'assets/fonts/jakarta-800.woff2'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); }).then(function () { return self.skipWaiting(); })); });

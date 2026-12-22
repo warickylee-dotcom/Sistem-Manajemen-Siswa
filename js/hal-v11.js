@@ -302,9 +302,9 @@ function elemenBawaan(w, h) {
 var CONTOH_SERTIFIKAT = { nama: 'Ahmad Fauzi', nomor: '001/SERT/XII/2026', program: 'Bahasa Jepang N5 Dan N4', kejuruan: 'Bahasa', jp: 120, mulai: '2026-10-01', selesai: '2026-12-15', tanggal_terbit: '2026-12-20',
   lokasi: 'Kampus Utama', skema: 'Komunikasi Bahasa Jepang Dasar', instruktur: 'Nama Instruktur', tempat_lahir: 'Medan', tanggal_lahir: '2000-05-12', qr: 'S.CONTOH.0', foto: '' };
 function labelElemen(e) {
-  return e.jenis === 'qr' ? 'Kode QR verifikasi' : e.jenis === 'ttd' ? 'Tanda tangan pejabat' : e.jenis === 'stempel' ? 'Stempel' : e.jenis === 'foto' ? 'Pas foto peserta' : (String(e.teks || '').replace(/\s+/g, ' ').slice(0, 34) || '(teks kosong)');
+  return e.jenis === 'qr' ? 'Kode QR verifikasi' : e.jenis === 'ttd' ? 'Tanda tangan pejabat' : e.jenis === 'stempel' ? 'Stempel' : e.jenis === 'foto' ? 'Pas foto peserta' : e.jenis === 'logo' ? 'Logo' + (e.sumber && e.sumber !== 'LOGO' ? ' (pustaka)' : ' perusahaan') : (String(e.teks || '').replace(/\s+/g, ' ').slice(0, 34) || '(teks kosong)');
 }
-var IKON_ELEMEN = { teks: 'type', qr: 'qr-code', ttd: 'pen-line', stempel: 'stamp', foto: 'image' };
+var IKON_ELEMEN = { teks: 'type', qr: 'qr-code', ttd: 'pen-line', stempel: 'stamp', foto: 'image', logo: 'building-2' };
 
 /* ---- olah berkas latar: gambar, PDF (pdf.js), PowerPoint (dikonversi Google Drive) ---- */
 function muatPdfJs() {
@@ -404,9 +404,9 @@ function studioDesain(ctx) {
   if (!st.ed || st.ed.id !== id) st.ed = null;
   var siapkan = st.ed ? Promise.resolve(st.ed) : (id === 'baru' ? Promise.resolve({ nama: '', kertas: 'A4', orientasi: 'landscape', id_latar: '', ttd_siswa: 'Tidak', aktif: 'Ya', id_penanda_tangan: '', elemen: elemenBawaan(297, 210) })
     : Q('desain.get', { id: id }, { paksa: true })).then(function (d) { if (!st.ed || st.ed.id !== id) st.ed = { id: id, d: JSON.parse(JSON.stringify(d)), pilih: -1, ubah: false }; return st.ed; });
-  return Promise.all([siapkan, bolehTtd ? Q('ttd.list', {}) : null]).then(function (h) {
+  return Promise.all([siapkan, bolehTtd ? Q('ttd.list', {}) : null, Sesi.boleh('cetak.lihat') ? Q('logo.list', {}).catch(function () { return []; }) : null]).then(function (h) {
     if (ctx.basi()) return;
-    var ed = h[0], d = ed.d, daftarTtd = h[1] || [];
+    var ed = h[0], d = ed.d, daftarTtd = h[1] || []; ed.logo = h[2] || [];
     if (!d.id && bolehTtd && !d.id_penanda_tangan && daftarTtd[0] && id === 'baru' && !ed.ttdAwal) { d.id_penanda_tangan = daftarTtd[0].id; ed.ttdAwal = true; }
     Shell.judul(d.nama || 'Desain Baru', 'Sertifikat / Studio Desain');
     ctx.el.innerHTML = '<div class="studio" data-tanpa-kapital>' +
@@ -427,7 +427,7 @@ function studioDesain(ctx) {
       '</div>' +
       '<div class="studio-isi mt16"><div class="kartu studio-kanvas-wrap"><div class="studio-kabar" id="sd-kabar" hidden></div><div class="pita-info kecil studio-petunjuk" id="sd-petunjuk" hidden>' + ik('image-plus', 's16') + '<span>Belum ada latar. Tekan <b>Unggah Latar</b> untuk memakai template Anda (PDF, JPG, PNG, atau PowerPoint), atau susun teks langsung di kertas putih ini.</span></div><div class="studio-skala" id="sd-skala"><div class="studio-kertas" id="sd-kertas-el"></div></div>' +
         '<p class="redup kecil mt8">Klik elemen untuk memilih, seret untuk memindah, tarik sudut kanan bawah untuk mengubah lebar. Tombol panah menggeser 0,5 mm (Shift: 5 mm). Data pada pratinjau adalah contoh.</p></div>' +
-      '<aside class="kartu studio-panel"><h3>Elemen</h3><div class="baris bungkus mt8 studio-tambah">' + [['teks', 'Teks'], ['qr', 'QR'], ['ttd', 'Tanda tangan'], ['stempel', 'Stempel'], ['foto', 'Pas foto']].map(function (x) { return '<button class="btn btn-garis kecil" data-tambah-el="' + x[0] + '">' + ik('plus', 's16') + ' ' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<aside class="kartu studio-panel"><h3>Elemen</h3><div class="baris bungkus mt8 studio-tambah">' + [['teks', 'Teks'], ['qr', 'QR'], ['ttd', 'Tanda tangan'], ['stempel', 'Stempel'], ['foto', 'Pas foto'], ['logo', 'Logo']].map(function (x) { return '<button class="btn btn-garis kecil" data-tambah-el="' + x[0] + '">' + ik('plus', 's16') + ' ' + x[1] + '</button>'; }).join('') + '</div>' +
         '<div class="studio-daftar mt16" id="sd-daftar"></div><div id="sd-prop" class="mt16"></div></aside></div></div>';
     var kanvas = $('#sd-kertas-el', ctx.el), skalaEl = $('#sd-skala', ctx.el), skala = 1;
     var ttdAktif = function () { return bolehTtd ? daftarTtd.filter(function (t) { return t.id === d.id_penanda_tangan; })[0] || null : null; };
@@ -462,9 +462,12 @@ function studioDesain(ctx) {
         (e.jenis === 'stempel' ? '<p class="redup kecil">Gambar stempel diambil dari Master Data → Penanda tangan. Geser agar pas menimpa tanda tangan.</p>' : '') +
         (e.jenis === 'qr' ? '<p class="redup kecil">QR berisi tautan pemeriksa keaslian sertifikat. Disarankan lebar minimal 20 mm.</p>' : '') +
         (e.jenis === 'foto' ? '<p class="redup kecil">Pas foto peserta (rasio 3:4) dari data ' + esc(istilah('SISWA').toLowerCase()) + '.</p>' : '') +
+        (e.jenis === 'logo' ? '<div class="isian"><label>Logo</label><select class="inp" data-p="sumber"><option value="LOGO">Logo perusahaan (Pengaturan)</option>' + (ed.logo || []).map(function (l) { return '<option value="' + esc(l.id_berkas) + '"' + (e.sumber === l.id_berkas ? ' selected' : '') + '>' + esc(l.nama) + '</option>'; }).join('') + '</select></div><p class="redup kecil">Besar logo = lebar elemen. Tarik sudut kanan bawah atau isi Lebar (mm).</p>' : '') +
+        (e.jenis === 'ttd' ? '<div class="grid g2" style="gap:8px">' + angka('tinggi', 'Tinggi tanda tangan (mm)', e.tinggi || 20, 8, 60, 1) + '</div>' : '') +
         (adaTeks ? '<div class="grid g2" style="gap:8px"><div class="isian"><label>Huruf</label><select class="inp" data-p="huruf">' + FONT_SERTIFIKAT.map(function (f) { return '<option' + (f === (e.huruf || 'Plus Jakarta Sans') ? ' selected' : '') + ' style="font-family:\'' + f + '\'">' + f + '</option>'; }).join('') + '</select></div>' +
           angka('ukuran', 'Ukuran (pt)', e.ukuran || 12, 6, 96, 1) + '<div class="isian"><label>Warna</label><input class="inp" type="color" data-p="warna" value="' + esc(/^#[0-9a-f]{6}$/i.test(e.warna || '') ? e.warna : '#111827') + '" style="padding:4px;height:40px"></div>' +
           '<div class="isian"><label>Gaya</label><div class="baris"><label class="cek kecil"><input type="checkbox" data-p="tebal"' + (e.tebal ? ' checked' : '') + '> Tebal</label><label class="cek kecil"><input type="checkbox" data-p="miring"' + (e.miring ? ' checked' : '') + '> Miring</label></div></div></div>' +
+          '<div class="baris bungkus mt8" style="gap:6px"><button type="button" class="btn btn-hantu kecil" data-x-el="huruf-semua">' + ik('type', 's14') + ' Huruf ini untuk semua tulisan</button><button type="button" class="btn btn-hantu kecil" data-x-el="warna-semua">' + ik('palette', 's14') + ' Warna ini untuk semua tulisan</button></div>' +
           '<div class="isian mt8"><label>Rata</label><div class="segmen">' + [['left', 'Kiri'], ['center', 'Tengah'], ['right', 'Kanan']].map(function (r) { return '<button type="button" data-rata="' + r[0] + '" class="' + ((e.rata || 'center') === r[0] ? 'aktif' : '') + '">' + r[1] + '</button>'; }).join('') + '</div></div>' : '') +
         '<div class="grid g3 mt8" style="gap:8px">' + angka('x', 'Kiri (mm)', e.x, 0, u.w) + angka('y', 'Atas (mm)', e.y, 0, u.h) + angka('w', 'Lebar (mm)', e.w, 5, u.w) + '</div>' +
         '<div class="baris bungkus mt16"><button class="btn btn-garis kecil" data-x-el="tengah">' + ik('align-center', 's16') + ' Tengahkan</button><button class="btn btn-garis kecil" data-x-el="gandakan">' + ik('copy', 's16') + ' Gandakan</button><span class="tumbuh"></span><button class="btn btn-hantu kecil teks-merah" data-x-el="hapus">' + ik('trash-2', 's16') + ' Hapus</button></div></div>';
@@ -504,7 +507,7 @@ function studioDesain(ctx) {
     /* ---- panel & alat ---- */
     var ubahProp = function (k, v) {
       var e = d.elemen[ed.pilih]; if (!e) return;
-      if (k === 'x' || k === 'y' || k === 'w' || k === 'ukuran') v = Number(v) || 0;
+      if (k === 'x' || k === 'y' || k === 'w' || k === 'ukuran' || k === 'tinggi') v = Number(v) || 0;
       e[k] = v; tandai(); gambarKanvas(); if (k === 'teks') gambarDaftar();
     };
     var panel = $('.studio-panel', ctx.el);
@@ -514,7 +517,8 @@ function studioDesain(ctx) {
       var t = e.target.closest('[data-tambah-el]');
       if (t) {
         var j = t.getAttribute('data-tambah-el'), u = ukuranDesain(d), bawaan = elemenBawaan(u.w, u.h).filter(function (x) { return x.jenis === j; })[0];
-        var baru = j === 'teks' ? { jenis: 'teks', teks: 'Teks baru', x: Math.round(u.w / 2 - 40), y: Math.round(u.h / 2), w: 80, ukuran: 14, huruf: 'Inter', warna: '#111827', rata: 'center', tampil: true } : Object.assign({}, bawaan, { tampil: true });
+        var baru = j === 'teks' ? { jenis: 'teks', teks: 'Teks baru', x: Math.round(u.w / 2 - 40), y: Math.round(u.h / 2), w: 80, ukuran: 14, huruf: 'Inter', warna: '#111827', rata: 'center', tampil: true }
+          : j === 'logo' ? { jenis: 'logo', sumber: 'LOGO', x: Math.round(u.w / 2 - 15), y: 10, w: 30, tampil: true } : Object.assign({}, bawaan, { tampil: true });
         if ((d.elemen || []).length >= 40) return Toast.galat('Maksimal 40 elemen.');
         baru.k = j + '-' + Date.now().toString(36); d.elemen.push(baru); tandai(); pilihEl(d.elemen.length - 1); return;
       }
@@ -528,6 +532,11 @@ function studioDesain(ctx) {
       if (aksi === 'hapus') { d.elemen.splice(ed.pilih, 1); tandai(); pilihEl(-1); }
       else if (aksi === 'gandakan') { var c = JSON.parse(JSON.stringify(cur)); c.k = (c.jenis || 'el') + '-' + Date.now().toString(36); c.y = Math.round((c.y + 8) * 10) / 10; d.elemen.push(c); tandai(); pilihEl(d.elemen.length - 1); }
       else if (aksi === 'tengah') { cur.x = Math.round((ukuranDesain(d).w - cur.w) / 2 * 10) / 10; tandai(); gambarKanvas(); gambarProp(); }
+      else if (aksi === 'huruf-semua' || aksi === 'warna-semua') {   // v1.4.2: samakan huruf / warna semua tulisan sekaligus
+        var kunci = aksi === 'huruf-semua' ? 'huruf' : 'warna', nilai = cur[kunci] || (kunci === 'huruf' ? 'Plus Jakarta Sans' : '#111827'), n = 0;
+        d.elemen.forEach(function (x) { if ((x.jenis === 'teks' || x.jenis === 'ttd') && x[kunci] !== nilai) { x[kunci] = nilai; n++; } });
+        tandai(); gambarKanvas(); Toast.sukses(n ? (kunci === 'huruf' ? 'Huruf ' + nilai : 'Warna') + ' dipakai di ' + n + ' tulisan lain.' : 'Semua tulisan sudah memakai ' + (kunci === 'huruf' ? 'huruf' : 'warna') + ' ini.');
+      }
     });
     var alatUbah = function (fn) { return function () { fn.apply(this, arguments); tandai(); semua(); }; };
     $('#sd-nama', ctx.el).oninput = function () { d.nama = this.value; tandai(); };
@@ -554,7 +563,7 @@ function studioDesain(ctx) {
     $('#sd-pratinjau', ctx.el).onclick = function () {
       var t = ttdAktif(), dp = Object.assign({}, d, { latarUrl: d.latar || '', penanda_tangan: t || { nama: App.set('DIREKTUR') || '', jabatan: 'Pimpinan' } });
       if (d.hapus_latar) dp.id_latar = '';
-      Cetak.buka({ judul: 'Pratinjau · ' + (d.nama || 'Desain baru'), opsi: { kertas: d.kertas, orientasi: d.orientasi, margin: 'Narrow' }, kunciKertas: true, tanpaKaki: true, tanpaPas: true, halaman: function () { return [halamanDesain(dp, CONTOH_SERTIFIKAT)]; } });
+      Cetak.buka({ jenisDok: 'sertifikat', judul: 'Pratinjau · ' + (d.nama || 'Desain baru'), opsi: { kertas: d.kertas, orientasi: d.orientasi, margin: 'Narrow' }, kunciKertas: true, tanpaKaki: true, tanpaPas: true, halaman: function () { return [halamanDesain(dp, CONTOH_SERTIFIKAT)]; } });
     };
     $('#sd-simpan', ctx.el).onclick = function () {
       var btn = this, data = { id: d.id, nama: d.nama, kertas: d.kertas, orientasi: d.orientasi, ttd_siswa: d.ttd_siswa, halaman_belakang: d.halaman_belakang || 'Tidak', aktif: d.aktif || 'Ya', elemen: d.elemen, lebar_px: d.lebar_px, tinggi_px: d.tinggi_px };

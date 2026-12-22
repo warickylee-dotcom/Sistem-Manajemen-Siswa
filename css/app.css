@@ -330,7 +330,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .lembar { background: #fff; color: #111827; margin: 0 auto 24px; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); position: relative; overflow: hidden; font: 400 11pt/1.35 'Inter', Arial, sans-serif; }
 .lembar table { border-collapse: collapse; width: 100%; } .lembar th, .lembar td { border: 1px solid #374151; padding: 3pt 5pt; font-size: 9.5pt; vertical-align: middle; } .lembar th { background: #F3F4F6; text-align: center; font-weight: 700; }
 .lembar .c { text-align: center; } .lembar .r { text-align: right; }
-.kop { display: flex; align-items: center; gap: 12pt; border-bottom: 2.5pt double #111827; padding-bottom: 8pt; margin-bottom: 12pt; } .kop img { height: 2.2cm; max-width: 5cm; object-fit: contain; } .kop .tk { flex: 1; text-align: center; } .kop .tk b { font-size: 14pt; display: block; } .kop .tk small { font-size: 9pt; }
+.kop { display: flex; align-items: center; gap: 12pt; border-bottom: 2.5pt double #111827; padding-bottom: 8pt; margin-bottom: 12pt; } .kop img { height: calc(2.2cm * var(--skala-logo, 1)); max-width: calc(5cm * var(--skala-logo, 1)); object-fit: contain; } .kop .tk { flex: 1; text-align: center; } .kop .tk b { font-size: 14pt; display: block; } .kop .tk small { font-size: 9pt; }
 .kaki-cetak { position: absolute; left: 0; right: 0; bottom: 6mm; font-size: 7.5pt; color: #6B7280; padding: 0 inherit; }
 .foto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; } .foto-grid figure { margin: 0; border: 1px solid #D1D5DB; height: 7.2cm; position: relative; overflow: hidden; } .foto-grid img { width: 100%; height: 100%; object-fit: cover; }
 .foto-grid figcaption { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 7pt; padding: 3pt 5pt; line-height: 1.25; }
@@ -513,7 +513,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 
 /* ===== v1.2: kop surat dapat diatur ===== */
 .kop .kop-logo { display: flex; align-items: center; gap: 6pt; flex: none; }
-.kop .kop-logo img { height: var(--kop-h, 2.2cm); max-width: 5cm; object-fit: contain; }
+.kop .kop-logo img { height: calc(var(--kop-h, 2.2cm) * var(--skala-logo, 1)); max-width: calc(5cm * var(--skala-logo, 1)); object-fit: contain; }
 .kop.kop-tengah { flex-direction: column; gap: 6pt; text-align: center; }
 .kop.kop-tengah .kop-logo { justify-content: center; }
 .kop-alamat { font-size: 8.5pt; text-align: center; color: #374151; margin: -9pt 0 12pt; }
@@ -800,3 +800,18 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 @container (max-width: 470px) { .hero-gambar { display: none; } .hu-nilai { font-size: 19px; } .hero-ubin { padding: 10px 12px; } }
 @media (max-width: 640px) { .hero.hero-v141 { padding: 22px 18px 18px; } .hero-ubin-grid, .hero-ubin-grid.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .hero-gambar { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-gambar, .hero-ubin, .hero-ganti { transition: none; } .hero-gambar { transform: none; } }
+
+/* ===== v1.4.2 — tampilan cetak: besar logo & tanda tangan, huruf, warna ===== */
+.cetak-area [data-titik-stempel] img, .cetak-area img.ttd-gbr { transform: scale(var(--skala-ttd, 1)); transform-origin: center; }
+.cetak-area.dok-huruf .lembar, .cetak-area.dok-huruf .lembar *:not(svg):not(svg *) { font-family: var(--dok-huruf) !important; }
+.cetak-gaya { margin: 8px 16px 0; padding: 12px 14px; border-radius: 14px; background: var(--c-kartu, #fff); border: 1px solid var(--c-garis); box-shadow: 0 8px 24px rgba(15, 23, 42, .08); display: grid; gap: 10px; }
+.cetak-gaya[hidden] { display: none !important; }
+.cg-baris { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; }
+.cg-isian { display: grid; gap: 4px; font-size: 12.5px; min-width: 150px; }
+.cg-isian > span:first-child { color: var(--c-redup, #6B7280); } .cg-isian b { color: var(--c-teks, #111827); font-variant-numeric: tabular-nums; }
+.cg-isian input[type=range] { width: 170px; accent-color: var(--c-aksen); }
+.cg-isian input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--c-garis); border-radius: 8px; background: none; cursor: pointer; }
+.cg-isian select { min-width: 170px; }
+.cg-kaki { align-items: center; border-top: 1px solid var(--c-garis); padding-top: 8px; gap: 8px; }
+@media (max-width: 640px) { .cetak-gaya { margin: 8px 10px 0; } .cg-isian, .cg-isian input[type=range], .cg-isian select { width: 100%; min-width: 0; } .cg-baris { gap: 10px; } }
+@media print { .cetak-gaya { display: none !important; } }

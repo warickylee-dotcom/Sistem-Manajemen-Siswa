@@ -413,7 +413,8 @@ function formLatarTpl(t, d, ctx) {
       (e.jenis === 'teks' ? '<div class="isian mt8"><label>Teks</label><textarea class="inp" rows="3" data-lp="teks">' + esc(e.teks) + '</textarea></div><div class="isian mt8"><label>Sisipkan penanda</label><select class="inp kecil" id="lt-sisip"><option value="">Pilih data…</option>' + sumber.map(function (s) { return '<option value="' + esc(s.kunci) + '">' + esc(s.label) + '</option>'; }).join('') + '</select></div>' +
         '<div class="grid g2 mt8" style="gap:8px">' + n('ukuran', 'Ukuran (pt)', 6, 72, 1) + '<div class="isian"><label>Warna</label><input class="inp kecil" type="color" data-lp="warna" value="' + esc(e.warna || '#111111') + '"></div>' +
         '<div class="isian"><label>Rata</label><select class="inp kecil" data-lp="rata">' + [['left', 'Kiri'], ['center', 'Tengah'], ['right', 'Kanan']].map(function (r) { return '<option value="' + r[0] + '"' + (e.rata === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
-        '<div class="isian"><label>Huruf</label><select class="inp kecil" data-lp="huruf"><option value="">Bawaan</option>' + FONT_SERTIFIKAT.map(function (f) { return '<option' + (e.huruf === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div><label class="cek kecil mt8"><input type="checkbox" data-lp="tebal"' + (e.tebal ? ' checked' : '') + '> Tebal</label>' : '') +
+        '<div class="isian"><label>Huruf</label><select class="inp kecil" data-lp="huruf"><option value="">Bawaan</option>' + FONT_SERTIFIKAT.map(function (f) { return '<option' + (e.huruf === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div><label class="cek kecil mt8"><input type="checkbox" data-lp="tebal"' + (e.tebal ? ' checked' : '') + '> Tebal</label>' +
+        '<div class="baris bungkus mt8" style="gap:6px"><button type="button" class="btn btn-hantu kecil" data-lt-semua="huruf">' + ik('type', 's14') + ' Huruf ini untuk semua tulisan</button><button type="button" class="btn btn-hantu kecil" data-lt-semua="warna">' + ik('palette', 's14') + ' Warna ini untuk semua tulisan</button></div>' : '') +
       '<div class="grid g3 mt8" style="gap:8px">' + n('x', 'Kiri (mm)', -50, 400) + n('y', 'Atas (mm)', 0, 400) + n('w', 'Lebar (mm)', 5, 400) + '</div></div>';
   };
   var semua = function () { gambarKanvas(); gambarDaftar(); gambarProp(); };
@@ -428,6 +429,8 @@ function formLatarTpl(t, d, ctx) {
     }
     var p = e.target.closest('[data-lt-pilih]'); if (p) { pilihEl(+p.getAttribute('data-lt-pilih')); return; }
     if (e.target.closest('#lt-hapus')) { ed.el.splice(ed.pilih, 1); ed.pilih = -1; ed.ubah = true; semua(); }
+    var sm = e.target.closest('[data-lt-semua]');   // v1.4.2: samakan huruf / warna semua tulisan
+    if (sm && ed.el[ed.pilih]) { var kk = sm.getAttribute('data-lt-semua'), nl = ed.el[ed.pilih][kk] || '', jn = 0; ed.el.forEach(function (x) { if (x.jenis === 'teks' && (x[kk] || '') !== nl) { x[kk] = nl; jn++; } }); ed.ubah = true; gambarKanvas(); Toast.sukses(jn ? (kk === 'huruf' ? 'Huruf' : 'Warna') + ' dipakai di ' + jn + ' tulisan lain.' : 'Semua tulisan sudah sama.'); }
   });
   m.el.addEventListener('input', function (e) {
     var k = e.target.getAttribute('data-lp'), el = ed.el[ed.pilih]; if (!k || !el) return;

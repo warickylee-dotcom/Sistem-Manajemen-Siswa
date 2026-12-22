@@ -92,11 +92,14 @@ function cetakLaporanFoto(d) {
 
 /* ================= SERTIFIKAT ================= */
 /* ================= SERTIFIKAT: bawaan & desain dari studio ================= */
-var FONT_SERTIFIKAT = ['Plus Jakarta Sans', 'Inter', 'Playfair Display', 'Cinzel', 'Great Vibes', 'Georgia', 'Times New Roman', 'Arial'];
+var FONT_SERTIFIKAT = ['Plus Jakarta Sans', 'Inter', 'Playfair Display', 'Cinzel', 'Great Vibes', 'Georgia', 'Times New Roman', 'Arial'].concat(['Montserrat', 'Poppins', 'Roboto', 'Open Sans', 'Lato', 'Raleway', 'Oswald', 'Merriweather', 'Lora', 'Libre Baskerville', 'Cormorant Garamond', 'EB Garamond', 'Dancing Script', 'Pinyon Script', 'Alex Brush', 'Calibri', 'Cambria', 'Tahoma', 'Verdana', 'Book Antiqua', 'Courier New']);   // v1.4.2: pilihan huruf bertambah
+FONT_SERTIFIKAT.forEach(function (f) { if (typeof FONT_DOKUMEN !== 'undefined' && FONT_DOKUMEN.indexOf(f) < 0) FONT_DOKUMEN.push(f); });
 function muatFontSertifikat() {
   if (document.getElementById('font-srt')) return;
   var l = document.createElement('link'); l.id = 'font-srt'; l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap';
+  l.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,700;1,400' +
+    ['Montserrat', 'Poppins', 'Roboto', 'Open+Sans', 'Lato', 'Raleway', 'Oswald', 'Merriweather', 'Libre+Baskerville', 'Cormorant+Garamond', 'EB+Garamond', 'Dancing+Script'].map(function (f) { return '&family=' + f + ':wght@400;700'; }).join('') +
+    '&family=Lora:ital,wght@0,400;0,700;1,400&family=Pinyon+Script&family=Alex+Brush&display=swap';   // v1.4.2
   document.head.appendChild(l);
 }
 /** Isian yang bisa dipakai di teks desain: {nama} {nomor} {program} … */
@@ -121,8 +124,13 @@ function halamanDesain(d, c, opsi) {
     if (e.jenis === 'qr') h += '<div' + at + ' style="' + gaya + '">' + qrSvg(urlVerifikasi(c.qr || 'S.CONTOH.0'), 240).replace('<svg', '<svg style="width:100%;height:auto;display:block"') + '</div>';
     else if (e.jenis === 'stempel') { var sid = t.id_berkas_stempel, sd = t.stempel_data; if (sid || sd || opsi.editor) h += '<div' + at + ' style="' + gaya + '">' + (sid ? '<img alt="" data-berkas="' + esc(sid) + '" style="width:100%;display:block">' : sd ? '<img alt="" src="' + sd + '" style="width:100%;display:block">' : '<div class="srt-contoh bulat">Stempel</div>') + '</div>'; }
     else if (e.jenis === 'ttd') {
-      var gt = t.id_berkas_ttd ? '<img alt="" data-berkas="' + esc(t.id_berkas_ttd) + '" style="max-height:20mm;max-width:100%">' : t.ttd_data ? '<img alt="" src="' + t.ttd_data + '" style="max-height:20mm;max-width:100%">' : (opsi.editor ? '<div class="srt-contoh" style="height:16mm">Tanda tangan</div>' : '');
-      h += '<div' + at + ' style="' + gaya + tulis + 'line-height:1.25"><div style="height:21mm;display:flex;align-items:flex-end;justify-content:center">' + gt + '</div><b><u>' + esc(t.nama || App.set('DIREKTUR') || '(.................................)') + '</u></b><br>' + esc(t.jabatan || 'Pimpinan') + '</div>';
+      var tg = Math.max(8, Math.min(60, Number(e.tinggi) || 20));   // v1.4.2: tinggi gambar tanda tangan (mm), bawaan 20
+      var gt = t.id_berkas_ttd ? '<img alt="" class="ttd-gbr" data-berkas="' + esc(t.id_berkas_ttd) + '" style="max-height:' + tg + 'mm;max-width:100%">' : t.ttd_data ? '<img alt="" class="ttd-gbr" src="' + t.ttd_data + '" style="max-height:' + tg + 'mm;max-width:100%">' : (opsi.editor ? '<div class="srt-contoh" style="height:' + Math.round(tg * .8) + 'mm">Tanda tangan</div>' : '');
+      h += '<div' + at + ' style="' + gaya + tulis + 'line-height:1.25"><div style="height:' + (tg + 1) + 'mm;display:flex;align-items:flex-end;justify-content:center">' + gt + '</div><b><u>' + esc(t.nama || App.set('DIREKTUR') || '(.................................)') + '</u></b><br>' + esc(t.jabatan || 'Pimpinan') + '</div>';
+    }
+    else if (e.jenis === 'logo') {   // v1.4.2: logo di desain (besarnya = lebar elemen)
+      var lg = e.sumber && e.sumber !== 'LOGO' ? '<img alt="" data-berkas="' + esc(e.sumber) + '" style="width:100%;display:block">' : '<img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="width:100%;display:block">';
+      h += '<div' + at + ' style="' + gaya + '">' + lg + '</div>';
     }
     else if (e.jenis === 'foto') h += '<div' + at + ' style="' + gaya + 'aspect-ratio:3/4;overflow:hidden">' + (c.foto ? '<img alt="" data-berkas="' + esc(c.foto) + '" style="width:100%;height:100%;object-fit:cover;display:block">' : '<div class="srt-contoh" style="height:100%">Pas foto</div>') + '</div>';
     else h += '<div' + at + ' style="' + gaya + tulis + 'line-height:1.3">' + (isiTeksSrt(e.teks || '', v) || (opsi.editor ? '<span class="redup">(teks kosong)</span>' : '')) + '</div>';
@@ -131,7 +139,7 @@ function halamanDesain(d, c, opsi) {
 }
 function halamanSertifikatBawaan(c, st) {
   return '<div style="position:absolute;inset:7mm;border:3pt solid #14213D;outline:1.2pt solid #C9A24B;outline-offset:-7pt;border-radius:4pt"></div><div style="position:relative;text-align:center;padding:12mm 18mm 0">' +
-    '<img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="height:2cm"><div style="font:700 11pt Inter;letter-spacing:2pt;color:#8A6A1F;margin-top:6pt">' + esc(App.set('NAMA_PERUSAHAAN')).toUpperCase() + '</div>' +
+    '<img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="height:calc(2cm * var(--skala-logo, 1))"><div style="font:700 11pt Inter;letter-spacing:2pt;color:#8A6A1F;margin-top:6pt">' + esc(App.set('NAMA_PERUSAHAAN')).toUpperCase() + '</div>' +
     '<div style="font:800 34pt \'Plus Jakarta Sans\',serif;color:#14213D;letter-spacing:3pt;margin-top:10pt">SERTIFIKAT</div><div style="font-size:10pt">Nomor: ' + esc(c.nomor) + '</div>' +
     '<div style="margin-top:14pt;font-size:11pt">Diberikan kepada</div><div style="font:700 26pt \'Plus Jakarta Sans\';color:#14213D;margin:6pt 0;border-bottom:1.5pt solid #C9A24B;display:inline-block;padding:0 24pt 4pt">' + esc(c.nama) + '</div>' +
     '<div style="font-size:11pt;line-height:1.6;max-width:200mm;margin:6pt auto 0">telah mengikuti dan menyelesaikan pelatihan <b>' + esc(c.program) + '</b> (' + esc(c.kejuruan || '') + ') selama <b>' + (c.jp || '–') + ' Jam Pelatihan</b>,<br>pada ' + fTgl(c.mulai) + ' s.d. ' + fTgl(c.selesai) + (c.lokasi ? ' di ' + esc(c.lokasi) : '') + '.</div>' +
@@ -294,7 +302,7 @@ function htmlCvDasar(d, tpl, warna, cetak) {
   if (tpl === 4 || tpl === 13 || tpl === 18 || tpl === 20) {
     var tengah = tpl === 13, kop = tpl === 20;
     var urut = tpl === 18 ? [['Sertifikasi & Kompetensi', daftar(srt)], ['Pelatihan', daftar(lat, true)], ['Pengalaman Kerja', daftar(kerja, true)], ['Pendidikan', daftar(pend)]] : [['Pengalaman Kerja', daftar(kerja, true)], ['Pendidikan', daftar(pend)], ['Pelatihan', daftar(lat)], ['Sertifikasi', daftar(srt)]];
-    return hal((kop ? '<div style="background:' + nv + ';color:#fff;padding:14px 40px;display:flex;align-items:center;gap:12px"><img alt="" src="assets/logo.png" style="height:34px;background:#fff;border-radius:6px;padding:2px"><b style="font-size:13px">' + esc(d.perusahaan) + '</b><span style="margin-left:auto;font-size:10.5px;opacity:.8">Profil lulusan pelatihan</span></div>' : '') +
+    return hal((kop ? '<div style="background:' + nv + ';color:#fff;padding:14px 40px;display:flex;align-items:center;gap:12px"><img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="height:calc(34px * var(--skala-logo, 1));background:#fff;border-radius:6px;padding:2px"><b style="font-size:13px">' + esc(d.perusahaan) + '</b><span style="margin-left:auto;font-size:10.5px;opacity:.8">Profil lulusan pelatihan</span></div>' : '') +
       '<div style="padding:36px 44px"><div style="display:flex;gap:20px;align-items:center;' + (tengah ? 'flex-direction:column;text-align:center' : '') + '">' + (tpl !== 13 ? fotoCv(d, 'width:96px;height:120px;border-radius:6px') : '') + '<div style="flex:1"><div style="font:' + (tengah ? '400 30px Georgia,serif' : '700 26px \'Plus Jakarta Sans\'') + ';color:' + nv + '">' + esc(o.nama) + '</div><div style="font-size:12.5px;letter-spacing:3px;text-transform:uppercase;color:' + w + ';margin-top:2px">' + esc(o.judul_profesi || '') + '</div>' +
       '<div style="font-size:11px;color:#4B5563;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;padding:6px 0;margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;' + (tengah ? 'justify-content:center' : '') + '">' + kontak.concat(sos).map(function (k) { return '<span>' + (k.indexOf('<a') === 0 ? k : esc(k)) + '</span>'; }).join('') + '</div></div></div>' +
       (o.tentang_saya ? '<div style="font-size:12px;line-height:1.6;margin:16px 0;' + (tengah ? 'text-align:center;font-style:italic;font-size:12.5px' : '') + '">' + esc(o.tentang_saya) + '</div>' : '') +
