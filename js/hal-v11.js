@@ -7,7 +7,7 @@
 
 /* ---------- Tab bersama halaman sertifikat ---------- */
 function tabSertifikat(aktif) {
-  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-desain', 'Desain Sertifikat', 'sertifikat.desain'], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
+  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-desain', 'Desain Sertifikat', 'sertifikat.desain'], ['sertifikat-unit', 'Unit Kompetensi', ['sertifikat.desain', 'program.kelola']], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
     .filter(function (x) { return Sesi.boleh(x[2]); });
   if (t.length < 2) return '';
   return '<div class="tab">' + t.map(function (x) { return '<a href="#/' + x[0] + '" class="' + (x[0] === aktif ? 'aktif' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>';
@@ -421,6 +421,7 @@ function studioDesain(ctx) {
       '<div class="kartu tipis studio-alat mt8">' +
         (bolehTtd ? '<label class="kecil redup" for="sd-ttd">Penanda tangan</label><select class="inp" id="sd-ttd" style="flex:0 1 230px"><option value="">' + esc(App.set('DIREKTUR') || 'Pimpinan') + ' (nama saja)</option>' + daftarTtd.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === d.id_penanda_tangan ? ' selected' : '') + '>' + esc(t.nama + ' · ' + t.jabatan) + (t.id_berkas_stempel ? '' : ' (tanpa stempel)') + '</option>'; }).join('') + '</select>' : '') +
         '<label class="cek kecil" title="Bila dicentang, tanda tangan dan stempel ikut tercetak saat sertifikat dicetak oleh pengguna tanpa izin stempel (mis. siswa dari portal)."><input type="checkbox" id="sd-ttdsiswa"' + (d.ttd_siswa === 'Ya' ? ' checked' : '') + '> Ttd & stempel juga di portal ' + esc(istilah('SISWA').toLowerCase()) + '</label>' +
+        '<label class="cek kecil" title="Setiap sertifikat diberi halaman kedua berisi daftar unit kompetensi program (atur di tab Unit Kompetensi)."><input type="checkbox" id="sd-belakang"' + (d.halaman_belakang === 'Ya' ? ' checked' : '') + '> Halaman belakang: unit kompetensi</label>' +
         '<span class="tumbuh"></span><span class="kecil" id="sd-status"></span>' +
         '<button class="btn btn-garis kecil" id="sd-pratinjau">' + ik('printer', 's16') + ' Pratinjau cetak</button><button class="btn btn-emas kecil" id="sd-simpan">' + ik('save', 's16') + ' Simpan</button>' +
       '</div>' +
@@ -533,6 +534,7 @@ function studioDesain(ctx) {
     $('#sd-kertas', ctx.el).onchange = alatUbah(function () { var lama = ukuranDesain(d); d.kertas = this.value; skalakanElemen(d, lama); });
     $('#sd-orientasi', ctx.el).onchange = alatUbah(function () { var lama = ukuranDesain(d); d.orientasi = this.value; skalakanElemen(d, lama); });
     $('#sd-ttdsiswa', ctx.el).onchange = function () { d.ttd_siswa = this.checked ? 'Ya' : 'Tidak'; tandai(); };
+    $('#sd-belakang', ctx.el).onchange = function () { d.halaman_belakang = this.checked ? 'Ya' : 'Tidak'; tandai(); };
     if (bolehTtd) $('#sd-ttd', ctx.el).onchange = alatUbah(function () { d.id_penanda_tangan = this.value; ed.ttdUbah = true; });
     var hl = $('#sd-hapus-latar', ctx.el); if (hl) hl.onclick = function () { delete d.latar; if (d.id_latar) d.hapus_latar = true; tandai(); ctx.segarkan(); };
     $('#sd-latar', ctx.el).onchange = function () {
@@ -555,7 +557,7 @@ function studioDesain(ctx) {
       Cetak.buka({ judul: 'Pratinjau · ' + (d.nama || 'Desain baru'), opsi: { kertas: d.kertas, orientasi: d.orientasi, margin: 'Narrow' }, kunciKertas: true, tanpaKaki: true, tanpaPas: true, halaman: function () { return [halamanDesain(dp, CONTOH_SERTIFIKAT)]; } });
     };
     $('#sd-simpan', ctx.el).onclick = function () {
-      var btn = this, data = { id: d.id, nama: d.nama, kertas: d.kertas, orientasi: d.orientasi, ttd_siswa: d.ttd_siswa, aktif: d.aktif || 'Ya', elemen: d.elemen, lebar_px: d.lebar_px, tinggi_px: d.tinggi_px };
+      var btn = this, data = { id: d.id, nama: d.nama, kertas: d.kertas, orientasi: d.orientasi, ttd_siswa: d.ttd_siswa, halaman_belakang: d.halaman_belakang || 'Tidak', aktif: d.aktif || 'Ya', elemen: d.elemen, lebar_px: d.lebar_px, tinggi_px: d.tinggi_px };
       if (bolehTtd && (ed.ttdUbah || !d.id)) data.id_penanda_tangan = d.id_penanda_tangan || '';
       if (d.latar) data.latar = d.latar; if (d.hapus_latar) data.hapus_latar = true;
       if (!String(d.nama || '').trim()) { Toast.galat('Isi nama desain.'); $('#sd-nama', ctx.el).focus(); return; }

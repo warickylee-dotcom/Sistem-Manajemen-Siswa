@@ -178,6 +178,7 @@ Router.daftar('panduan', {
     var st = ctx.st;
     return Q('panduan.list', {}).then(function (d) {
       if (ctx.basi()) return;
+      if (ctx.q.h && d.some(function (x) { return x.fitur === ctx.q.h; })) st.f = ctx.q.h;   // v1.3.0: dibuka dari tombol ? di halaman lain
       st.f = st.f && d.some(function (x) { return x.fitur === st.f; }) ? st.f : (d[0] || {}).fitur;
       var q = st.q || '';
       ctx.el.innerHTML = '<div class="grid tata-dash" style="grid-template-columns:280px minmax(0,1fr);align-items:start"><div class="kartu tipis" style="position:sticky;top:16px"><input class="inp kecil mb8" id="pq" placeholder="Cari panduan" value="' + esc(q) + '"><div class="kolom" style="gap:2px" id="pd-toc"></div></div><div class="kartu" id="pd-isi"></div></div>';

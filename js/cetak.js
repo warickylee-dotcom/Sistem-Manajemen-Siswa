@@ -6,7 +6,7 @@
 'use strict';
 function urlVerifikasi(kode) { var base = App.set('APP_URL') || (location.origin + location.pathname); return base.replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/#/verifikasi/' + kode; }
 function logoPemilik(p) { return p ? (p.pemilik_data && p.pemilik_data.id_logo) || p.id_logo_pemilik || '' : ''; }
-function kopPelatihan(p) { return kopSurat('', 'pelatihan', { pemilik: logoPemilik(p) }); }
+function kopPelatihan(p) { return kopSurat('', 'pelatihan', { pemilik: logoPemilik(p), set: p && p.set_logo }); }
 function judulDok(j, sub) { return '<div style="text-align:center;margin:4pt 0 10pt"><b style="font-size:13pt;letter-spacing:.5pt">' + esc(j) + '</b>' + (sub ? '<div style="font-size:9.5pt;margin-top:2pt">' + sub + '</div>' : '') + '</div>'; }
 function infoProgram(p) {
   return '<table style="width:auto;margin-bottom:8pt;border:0"><tbody>' + [['Program', p.nama], ['Kejuruan', p.kejuruan], ['Tanggal', fTgl(p.mulai) + ' s.d. ' + fTgl(p.selesai)], ['Jam Pelatihan', (p.jp || '–') + ' JP · ' + (p.jumlah_hari || (p.hari_list || []).length) + ' hari'], ['Lokasi', p.lokasi]].map(function (r) { return '<tr><td style="border:0;padding:1pt 6pt 1pt 0">' + r[0] + '</td><td style="border:0;padding:1pt 4pt">:</td><td style="border:0;padding:1pt 0"><b>' + esc(r[1] || '–') + '</b></td></tr>'; }).join('') + '</tbody></table>';
@@ -80,7 +80,7 @@ function cetakLaporanFoto(d) {
         var judul = /kegiatan/i.test(it) ? 'LAPORAN KEGIATAN PELATIHAN' : /konsumsi/i.test(it) ? 'LAPORAN SERAH TERIMA KONSUMSI' : 'LAPORAN SERAH TERIMA ' + it.toUpperCase();
         bagiHalaman(foto, 6).forEach(function (blok, hi) {
           var nama = function (id) { return (d.peserta.filter(function (s) { return s.id === id; })[0] || {}).nama || ''; };
-          out.push(kopSurat('', 'laporan', { pemilik: logoPemilik(d.program) }) + judulDok(judul, esc(d.program.nama) + (hi ? ' (lanjutan)' : '')) + (hi === 0 ? infoProgram(d.program) : '') +
+          out.push(kopSurat('', 'laporan', { pemilik: logoPemilik(d.program), set: d.program && d.program.set_logo }) + judulDok(judul, esc(d.program.nama) + (hi ? ' (lanjutan)' : '')) + (hi === 0 ? infoProgram(d.program) : '') +
             '<div class="foto-grid">' + blok.map(function (f) { return '<figure><img alt="" data-berkas="' + f.id_foto + '"><figcaption>Hari ke-' + f.hari_ke + ' · ' + fTgl(f.tanggal, 'pendek') + ' · ' + fJam(f.waktu) + (f.id_siswa ? ' · ' + esc(nama(f.id_siswa)) : '') + '<br>' + esc(d.program.nama) + (d.program.instruktur ? ' · ' + esc(d.program.instruktur) : '') + ' · ' + esc(d.program.lokasi || '') + '</figcaption></figure>'; }).join('') + '</div>');
         });
       });
@@ -149,10 +149,13 @@ function cetakSertifikat(ids) {
   Q('sertifikat.cetak', { ids: ids }, { ttl: 0 }).then(function (r) {
     var daftar = r.sertifikat || r || [], desain = r.desain || {};
     var pakai = daftar.filter(function (c) { return c.id_desain && desain[c.id_desain]; }), dp = pakai.length ? desain[pakai[0].id_desain] : null, judul = 'Sertifikat (' + daftar.length + ')';
+    var bel = { aktif: !!(dp && dp.halaman_belakang === 'Ya') }, adaUnit = daftar.some(function (c) { return c.unit && c.unit.length; });   // v1.3.0: halaman belakang unit kompetensi
     Cetak.buka({ judul: judul, opsi: dp ? { kertas: dp.kertas, orientasi: dp.orientasi, margin: 'Tanpa' } : { orientasi: 'landscape', margin: 'Narrow' }, tanpaKaki: !!dp,
       ttd: pakai.length === daftar.length ? null : { dok: 'sertifikat', awal: '*', stempel: true },
+      alat: adaUnit ? '<label class="cek kecil" title="Daftar unit kompetensi di halaman kedua"><input type="checkbox" data-pil="belakang"' + (bel.aktif ? ' checked' : '') + '> Halaman belakang</label>' : '',
+      ubah: function (e) { if (e.target.getAttribute('data-pil') === 'belakang') bel.aktif = e.target.checked; },
       saatCetak: function () { catatTtdDesain(desain, daftar, judul); },
-      halaman: function (st) { return daftar.map(function (c) { return c.id_desain && desain[c.id_desain] ? halamanDesain(desain[c.id_desain], c) : halamanSertifikatBawaan(c, st); }); } });
+      halaman: function (st) { var out = []; daftar.forEach(function (c) { var d = c.id_desain && desain[c.id_desain]; out.push(d ? halamanDesain(d, c) : halamanSertifikatBawaan(c, st)); if (bel.aktif && c.unit && c.unit.length && typeof halamanUnitKompetensi === 'function') out.push(halamanUnitKompetensi(c, !!d, st)); }); return out; } });
   }, tampilGalat);
 }
 
@@ -215,22 +218,25 @@ function cetakKwitansi(t, b) {
 
 /* ================= PAKET BERKAS ================= */
 function paketBerkas(p) {
-  var m = Modal.buka({ judul: 'Paket berkas — ' + p.nama, isi: '<p class="redup kecil mb16">Pilih berkas yang disusun menjadi satu pratinjau cetak/PDF. Nominatif, daftar hadir, dan laporan foto dicetak <b>landscape</b>; CV otomatis <b>portrait</b> dalam PDF yang sama (gunakan Chrome atau Edge).</p><div class="grid g2" style="gap:10px">' + [['nominatif', 'Nominatif peserta', 1], ['hadir', 'Daftar hadir semua hari', 1], ['foto', 'Laporan foto', 1], ['sertifikat', 'Sertifikat yang sudah terbit', 0], ['cv', 'CV peserta', 0]].map(function (x) { return '<label class="kartu tipis klik" style="box-shadow:none;border:1px solid var(--c-garis)"><span class="cek"><input type="checkbox" value="' + x[0] + '"' + (x[2] ? ' checked' : '') + '> <b>' + x[1] + '</b></span></label>'; }).join('') + '</div>', kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pk-ok">' + ik('folder-down') + ' Buat Semua</button>' });
+  var m = Modal.buka({ judul: 'Paket berkas — ' + p.nama, isi: '<p class="redup kecil mb16">Pilih berkas yang disusun menjadi satu pratinjau cetak/PDF. Nominatif, daftar hadir, dan laporan foto dicetak <b>landscape</b>; CV otomatis <b>portrait</b> dalam PDF yang sama (gunakan Chrome atau Edge).</p><div class="grid g2" style="gap:10px">' + [['nominatif', 'Nominatif peserta', 1], ['hadir', 'Daftar hadir semua hari', 1], ['foto', 'Laporan foto', 1], ['sertifikat', 'Sertifikat yang sudah terbit', 0], ['cv', 'CV peserta', 0]].concat(typeof PAKET_V13 !== 'undefined' ? PAKET_V13 : []).map(function (x) { return '<label class="kartu tipis klik" style="box-shadow:none;border:1px solid var(--c-garis)"><span class="cek"><input type="checkbox" value="' + x[0] + '"' + (x[2] ? ' checked' : '') + '> <b>' + x[1] + '</b></span></label>'; }).join('') + '</div>' + (typeof pilihFormulirPaket === 'function' ? pilihFormulirPaket() : ''), kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pk-ok">' + ik('folder-down') + ' Buat Semua</button>' });
+  if (typeof isiFormulirPaket === 'function') isiFormulirPaket(m.el);
   $('#pk-ok', m.el).onclick = function () {
     var pilih = $$('input:checked', m.el).map(function (x) { return x.value; }), btn = this, aktif = p.peserta_list.filter(function (s) { return s.status !== 'Ditolak' && s.status !== 'Mengundurkan diri'; });
     sibuk(btn, function () {
-      return Promise.all([pilih.indexOf('foto') > -1 ? Q('laporan.list', { id_program: p.id }) : null, pilih.indexOf('sertifikat') > -1 ? Q('sertifikat.list', { id_program: p.id }) : null, pilih.indexOf('cv') > -1 ? muatCvSemua(aktif) : null, pilih.indexOf('hadir') > -1 ? Q('absensi.rekap', { id_program: p.id }) : null]).then(function (h) {
+      return Promise.all([pilih.indexOf('foto') > -1 ? Q('laporan.list', { id_program: p.id }) : null, pilih.indexOf('sertifikat') > -1 ? Q('sertifikat.list', { id_program: p.id }) : null, pilih.indexOf('cv') > -1 ? muatCvSemua(aktif) : null, pilih.indexOf('hadir') > -1 || pilih.indexOf('hadir-ins') > -1 ? Q('absensi.rekap', { id_program: p.id }) : null, typeof formulirPaketData === 'function' ? formulirPaketData(m.el, p, aktif) : null]).then(function (h) {
         m.tutup();
         var srt = h[1] ? h[1].filter(function (x) { return x.nomor; }).map(function (x) { return x.id_pendaftaran; }) : [];
         var desainPaket = {};
         var lanjut = function (dataSrt) {
-          Cetak.buka({ judul: 'Paket berkas — ' + p.nama, opsi: { orientasi: 'landscape' }, halaman: function (o) {
+          var tp = typeof tandaiPdfHal === 'function' ? tandaiPdfHal : function (x) { return x; };   // v1.3.0: penanda bookmark & kelompok untuk PDF/ZIP
+          Cetak.buka({ judul: 'Paket berkas — ' + p.nama, opsi: { orientasi: 'landscape' }, pdf: { nama: p.nama + '-' + (p.kejuruan || '') + (pilih.indexOf('cv') > -1 ? '-nominatif-CV' : '-paket-berkas'), zip: !!(h[2] || (dataSrt || []).length || (h[4] && h[4].perOrang)), namaBersama: p.nama + ' - berkas bersama' }, halaman: function (o) {
             var hal = [];
-            if (pilih.indexOf('nominatif') > -1) hal = hal.concat(halamanNominatif(p, aktif, o));
-            if (h[3]) h[3].hari.forEach(function (t, i) { hal.push(kopPelatihan(p) + judulDok('DAFTAR HADIR PESERTA', 'Hari ke-' + (i + 1) + ' · ' + fTgl(t, 'hari')) + '<table><thead><tr><th>No</th><th>Nama</th><th>Hadir</th><th>Tanda Tangan</th></tr></thead><tbody>' + h[3].orang.filter(function (x) { return x.jenis === 'Siswa'; }).map(function (s, j) { return '<tr style="height:.75cm"><td class="c">' + (j + 1) + '</td><td>' + esc(s.nama) + '</td><td class="c">' + esc((h[3].sel[s.id + '|' + t] || {}).k || '') + '</td><td style="width:5cm"></td></tr>'; }).join('') + '</tbody></table>'); });
-            if (h[0]) h[0].item.forEach(function (it) { bagiHalaman(h[0].foto.filter(function (f) { return f.item === it; }), 6).forEach(function (blok) { if (blok.length) hal.push(kopSurat('', 'laporan', { pemilik: logoPemilik(p) }) + judulDok('LAPORAN ' + it.toUpperCase(), esc(p.nama)) + '<div class="foto-grid">' + blok.map(function (f) { return '<figure><img alt="" data-berkas="' + f.id_foto + '"><figcaption>Hari ke-' + f.hari_ke + ' · ' + fTgl(f.tanggal, 'pendek') + '</figcaption></figure>'; }).join('') + '</div>'); }); });
-            (dataSrt || []).forEach(function (c) { hal.push(c.id_desain && desainPaket[c.id_desain] ? halamanDesain(desainPaket[c.id_desain], c) : halamanSertifikatBawaan(c, o)); });
-            if (h[2]) { var pc = ambilPilihanCv(), ui = o.ukuranIsi ? o.ukuranIsi('portrait') : o; h[2].forEach(function (c) { hal.push({ isi: pasHalaman(ui, htmlCv(c, pc.tpl, pc.warna, true)), orientasi: 'portrait' }); }); }   // v1.2.0: CV tetap portrait walau paket landscape
+            if (pilih.indexOf('nominatif') > -1) hal = hal.concat(halamanNominatif(p, aktif, o).map(function (x, i) { return i ? x : tp(x, 'Nominatif peserta'); }));
+            if (h[3] && pilih.indexOf('hadir') > -1) h[3].hari.forEach(function (t, i) { hal.push((i || typeof tandaPdf !== 'function' ? '' : tandaPdf('Daftar hadir peserta')) + kopPelatihan(p) + judulDok('DAFTAR HADIR PESERTA', 'Hari ke-' + (i + 1) + ' · ' + fTgl(t, 'hari')) + '<table><thead><tr><th>No</th><th>Nama</th><th>Hadir</th><th>Tanda Tangan</th></tr></thead><tbody>' + h[3].orang.filter(function (x) { return x.jenis === 'Siswa'; }).map(function (s, j) { return '<tr style="height:.75cm"><td class="c">' + (j + 1) + '</td><td>' + esc(s.nama) + '</td><td class="c">' + esc((h[3].sel[s.id + '|' + t] || {}).k || '') + '</td><td style="width:5cm"></td></tr>'; }).join('') + '</tbody></table>'); });
+            if (h[0]) h[0].item.forEach(function (it) { bagiHalaman(h[0].foto.filter(function (f) { return f.item === it; }), 6).forEach(function (blok, bi) { if (blok.length) hal.push((bi || typeof tandaPdf !== 'function' ? '' : tandaPdf('Laporan foto ' + it)) + kopSurat('', 'laporan', { pemilik: logoPemilik(p), set: p.set_logo }) + judulDok('LAPORAN ' + it.toUpperCase(), esc(p.nama)) + '<div class="foto-grid">' + blok.map(function (f) { return '<figure><img alt="" data-berkas="' + f.id_foto + '"><figcaption>Hari ke-' + f.hari_ke + ' · ' + fTgl(f.tanggal, 'pendek') + '</figcaption></figure>'; }).join('') + '</div>'); }); });
+            if (typeof halamanPaketV13 === 'function') hal = hal.concat(halamanPaketV13(pilih, p, aktif, h, o));   // v1.3.0: absensi instruktur, tanda terima, formulir
+            (dataSrt || []).forEach(function (c) { hal.push(tp(c.id_desain && desainPaket[c.id_desain] ? halamanDesain(desainPaket[c.id_desain], c) : halamanSertifikatBawaan(c, o), 'Sertifikat ' + c.nama, c.nama)); });
+            if (h[2]) { var pc = ambilPilihanCv(), ui = o.ukuranIsi ? o.ukuranIsi('portrait') : o; h[2].forEach(function (c) { hal.push(tp({ isi: pasHalaman(ui, htmlCv(c, pc.tpl, pc.warna, true)), orientasi: 'portrait' }, 'CV ' + c.orang.nama, c.orang.nama)); }); }   // v1.2.0: CV tetap portrait walau paket landscape
             return hal;
           } });
         };
@@ -256,8 +262,14 @@ function tingkatHtml(t, warna, gaya) {
   return '<span style="letter-spacing:2px;color:' + warna + '">' + '●'.repeat(n) + '<span style="color:#D1D5DB">' + '●'.repeat(5 - n) + '</span></span>';
 }
 function fotoCv(d, gaya) { return d.orang.foto ? '<img alt="" data-berkas="' + d.orang.foto + '" style="' + gaya + ';object-fit:cover">' : '<div style="' + gaya + ';display:flex;align-items:center;justify-content:center;background:#E8ECF4;color:#14213D;font:700 28px Inter">' + esc(inisial(d.orang.nama)) + '</div>'; }
-/** Susun CV dari data terbaru. Bagian kosong disembunyikan otomatis. */
-function htmlCv(d, tpl, warna, cetak) {
+/** Susun CV dari data terbaru. Bagian kosong disembunyikan otomatis.
+ *  v1.3.0: atur = { urut:[judul bagian], sembunyi:[judul bagian] } (pilihan orang itu sendiri bila tidak diberikan) */
+function htmlCv(d, tpl, warna, cetak, atur) {
+  var h = htmlCvDasar(d, tpl, warna, cetak), a = atur || (d && d.pilihan && d.pilihan.atur);
+  return a && ((a.urut || []).length || (a.sembunyi || []).length) && typeof aturCvHtml === 'function' ? aturCvHtml(h, a) : h;
+}
+function kunciCv(judul) { return String(judul || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); }
+function htmlCvDasar(d, tpl, warna, cetak) {
   var o = d.orang, g = kelompokCv(d), w = warna || '#C9A24B', nv = '#14213D';
   var kontak = [o.no_hp ? '+' + o.no_hp : '', o.email, [o.kab_kota].filter(String).join('')].filter(String);
   var sos = (g.media_sosial || []).map(function (x) { return '<a href="' + esc(x.detail) + '" style="color:inherit">' + esc(x.nama) + ': ' + esc(String(x.detail).replace(/^https?:\/\/(www\.)?/, '')) + '</a>'; });
@@ -267,7 +279,7 @@ function htmlCv(d, tpl, warna, cetak) {
   var lat = d.pelatihan.map(function (x) { return { j: x.nama, t: x.tahun + (x.jp ? ' · ' + x.jp + ' JP' : ''), d: x.penyelenggara }; }).concat((g.pelatihan_luar || []).map(function (x) { return { j: x.nama, t: (x.tanggal_mulai || '').slice(0, 4), d: x.detail }; }));
   var srt = d.sertifikat.map(function (x) { return { j: x.nama, t: x.tanggal ? fTgl(x.tanggal, 'pendek') : '', d: [x.penerbit, x.nomor].filter(String).join(' · ') }; }).concat((g.sertifikasi || []).map(function (x) { return { j: x.nama, t: (x.tanggal_mulai || '').slice(0, 4), d: x.detail }; }));
   var daftar = function (arr, tl) { return arr.map(function (x) { return '<div style="margin-bottom:9px;' + (tl ? 'position:relative;padding-left:14px;border-left:2px solid ' + w + '40' : '') + '">' + (tl ? '<i style="position:absolute;left:-5px;top:4px;width:8px;height:8px;border-radius:50%;background:' + w + '"></i>' : '') + '<b style="font-size:12px">' + esc(x.j) + '</b>' + (x.t ? '<div style="font-size:10.5px;color:#6B7280">' + esc(x.t) + '</div>' : '') + (x.d ? '<div style="font-size:11px;line-height:1.45;margin-top:2px">' + esc(x.d) + '</div>' : '') + '</div>'; }).join(''); };
-  var bag = function (judul, isi, gaya) { return isi ? '<div style="margin-bottom:14px"><div style="' + (gaya || 'font:700 12.5px \'Plus Jakarta Sans\';letter-spacing:1.2px;text-transform:uppercase;color:' + nv + ';border-bottom:1.5px solid ' + w + ';padding-bottom:4px;margin-bottom:8px') + '">' + judul + '</div>' + isi + '</div>' : ''; };
+  var bag = function (judul, isi, gaya) { return isi ? '<div data-cvb="' + esc(kunciCv(judul)) + '" style="margin-bottom:14px"><div style="' + (gaya || 'font:700 12.5px \'Plus Jakarta Sans\';letter-spacing:1.2px;text-transform:uppercase;color:' + nv + ';border-bottom:1.5px solid ' + w + ';padding-bottom:4px;margin-bottom:8px') + '">' + judul + '</div>' + isi + '</div>' : ''; };
   var skill = (g.keterampilan || []).map(function (x) { return '<div style="font-size:11.5px;margin-bottom:6px">' + esc(x.nama) + tingkatHtml(x.tingkat, w, 'bar') + '</div>'; }).join('');
   var bhs = (g.bahasa || []).map(function (x) { return '<div style="font-size:11.5px;margin-bottom:5px;display:flex;justify-content:space-between;gap:8px">' + esc(x.nama) + ' ' + (tingkatHtml(x.tingkat, w, 'titik') || '<span style="color:#6B7280">' + esc(x.tingkat || '') + '</span>') + '</div>'; }).join('');
   var lain = function (k) { return (g[k] || []).map(function (x) { return '<div style="font-size:11.5px;margin-bottom:4px">• ' + esc(x.nama) + (x.detail ? ' <span style="color:#6B7280">— ' + esc(x.detail) + '</span>' : '') + '</div>'; }).join(''); };
@@ -302,6 +314,7 @@ function htmlCv(d, tpl, warna, cetak) {
 }
 /** Editor CV: galeri template + warna + pratinjau langsung; di modal (admin) atau di wadah (profil saya) */
 function bukaEditorCv(o) {
+  if (typeof bukaEditorCvV13 === 'function') return bukaEditorCvV13(o);   // v1.3.0: pratinjau interaktif, susun bagian, unduh Word
   var wadah = o.wadah, m = null;
   if (!wadah) { m = Modal.buka({ judul: 'CV', lebar: 'sangat-lebar', isi: '<div id="cv-wadah"><div class="sk" style="height:400px"></div></div>', kaki: false }); wadah = $('#cv-wadah', m.el); }
   Q('cv.data', o.id ? { id: o.id, jenis: o.jenis } : {}, { paksa: true }).then(function (d) {

@@ -33,10 +33,11 @@ var Shell = {
       '<div class="app' + (portal ? ' portal' : '') + '">' +
         '<header class="atas">' +
           '<button class="ikon-btn tombol-menu" id="btn-laci" aria-label="Buka menu">' + ik('menu') + '</button>' +
+          '<button class="ikon-btn tombol-tetap tooltip" id="btn-menu-tetap" data-tip="Sembunyikan/tampilkan menu" aria-label="Sembunyikan atau tampilkan menu">' + ik('menu') + '</button>' +
           '<div class="judul tumbuh potong"><h2 id="judul-hal" class="potong"></h2><small id="sub-hal"></small></div>' +
           (Sesi.boleh('cari.lihat') ? '<form class="cari-global inp-ikon" id="cari-global">' + ik('search') + '<input class="inp" name="q" placeholder="Cari di semua data…" autocomplete="off" aria-label="Cari"></form>' : '<div class="tumbuh"></div>') +
           '<div class="jam-chip" id="jam-chip" title="Jam server">' + ik('clock') + '<span></span></div>' +
-          '<a class="ikon-btn tooltip" data-tip="Panduan" href="#/panduan" aria-label="Panduan">' + ik('circle-help') + '</a>' +
+          '<a class="ikon-btn tooltip" data-tip="Panduan halaman ini" href="#/panduan" id="btn-panduan" aria-label="Panduan">' + ik('circle-help') + '</a>' +
           '<button class="pengguna" id="btn-akun" aria-haspopup="menu">' + '<span class="teks"><b>Hai, ' + esc(String(me.nama).split(' ')[0]) + '</b><span>' + esc(me.roleNama) + '</span></span>' + avatar(me.nama, me.foto, '') + '</button>' +
         '</header>' +
         pitaVersiServer(b) +
@@ -48,6 +49,12 @@ var Shell = {
     Berkas.pasang(root);
     $('#btn-keluar').onclick = function () { konfirmasi('Keluar dari aplikasi?', 'Sesi di semua tab peramban ini akan diakhiri.', { ya: 'Keluar' }).then(function (y) { if (y) Sesi.keluar('Anda sudah keluar.'); }); };
     $('#btn-laci').onclick = function (e) { e.stopPropagation(); $('#sb').classList.toggle('buka'); };
+    $('#btn-menu-tetap').onclick = function () {   // v1.3.0: sembunyikan/tampilkan menu samping di layar lebar (pilihan per perangkat)
+      var de = document.documentElement, tutup = !de.hasAttribute('data-menu-tutup');
+      if (tutup) de.setAttribute('data-menu-tutup', 'ya'); else de.removeAttribute('data-menu-tutup');
+      try { localStorage.setItem('smsp_menu_tutup', tutup ? 'ya' : 'tidak'); } catch (x) { }
+      window.dispatchEvent(new Event('resize'));
+    };
     document.addEventListener('click', function (e) { var sb = $('#sb'); if (sb && sb.classList.contains('buka') && !e.target.closest('#sb')) sb.classList.remove('buka'); });
     $('#sb').addEventListener('click', function (e) { if (e.target.closest('a')) $('#sb').classList.remove('buka'); });
     var nav = $('.sb-menu'), ujung = function () { nav.classList.toggle('ujung', nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 4); };
@@ -72,6 +79,7 @@ var Shell = {
     var peta = { profil: 'cari', 'siswa-form': 'siswa', 'tagihan-baru': 'tagihan', cetak: 'program', 'sertifikat-desain': 'sertifikat', surat: 'sertifikat', 'siswa-impor': 'siswa' };
     var t = peta[id] || id;
     $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === t); });
+    var bp = $('#btn-panduan'); if (bp) bp.setAttribute('href', '#/panduan' + (typeof topikPanduan === 'function' ? '?h=' + encodeURIComponent(topikPanduan(id)) : ''));   // v1.3.0: panduan halaman ini
     var akt = $('.sb-menu a.aktif'), nav = $('.sb-menu');
     // menu tidak digeser-geser: hanya bila menu aktif sama sekali tidak terlihat (mis. dibuka dari pencarian), gulir secukupnya
     if (akt && nav) { var r = akt.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (r.bottom <= n.top || r.top >= n.bottom) { nav.scrollTop += r.top < n.top ? pxUi(r.top - n.top) - 8 : pxUi(r.bottom - n.bottom) + 8; Shell._navGulir = nav.scrollTop; } }
@@ -233,6 +241,9 @@ function versiBeda(vs) { var a = String(vs || '').split('.'), b = VERSI_APP.spli
 function pitaVersiServer(b) {
   var vs = b && b.server && b.server.versi;
   if (!versiBeda(vs) || !Sesi.boleh('pengaturan.lihat')) return '';
+  var a = String(vs).split('.').map(Number), f = VERSI_APP.split('.').map(Number);
+  if (a[0] > f[0] || (a[0] === f[0] && a[1] > f[1]))   // v1.3.0: backend lebih baru daripada tampilan
+    return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span><b>Tampilan masih versi ' + esc(VERSI_APP) + ', backend sudah versi ' + esc(vs) + '.</b> Salin berkas frontend versi terbaru ke folder repository, lalu <b>git add . → git commit → git push</b>. Setelah Vercel selesai, tekan <b>Ctrl+Shift+R</b>.</span></div>';
   return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span><b>Backend Apps Script masih versi ' + esc(vs) + ', tampilan sudah versi ' + esc(VERSI_APP) + '.</b> ' +
     'Menu dan fitur baru belum muncul sampai backend diperbarui: ganti/tambah berkas .gs, jalankan <b>migrasiSkema</b>, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>.</span></div>';
 }

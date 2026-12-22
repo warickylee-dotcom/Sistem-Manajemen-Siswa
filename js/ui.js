@@ -200,14 +200,33 @@ function siapkanBerkas(file, jenis) {
         var png = p.png && file.type === 'image/png';
         if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); }
         g.drawImage(img, 0, 0, cw, ch);
+        var pangkas = /^(Logo |Stempel$)/.test(jenis) ? pangkasTepi(c) : null;   // v1.3.0: ruang kosong & latar transparan di sekeliling logo dibuang
+        if (pangkas) {
+          c = pangkas; w = Math.round(c.width / skala); h = Math.round(c.height / skala);
+          if (p.saran[0] || p.saran[1]) { var cs = (!p.saran[0] || w >= p.saran[0]) && (!p.saran[1] || h >= p.saran[1]), cm = (!p.min[0] || w >= p.min[0]) && (!p.min[1] || h >= p.min[1]); mutu = cs ? 'Bagus' : cm ? 'Cukup' : 'Terlalu kecil'; }
+        }
         var data = c.toDataURL(png ? 'image/png' : 'image/jpeg', .82);
-        ok({ data: data, ukuran: Math.round(data.length * .75), w: w, h: h, mutu: mutu });
+        ok({ data: data, ukuran: Math.round(data.length * .75), w: w, h: h, mutu: mutu, dipangkas: !!pangkas });
       };
       img.onerror = function () { gagal(new Error('Gambar rusak atau tidak didukung.')); };
       img.src = rd.result;
     };
     rd.readAsDataURL(file);
   });
+}
+/** v1.3.0: pangkas tepi kosong (transparan atau putih polos). null bila tidak ada yang perlu dipangkas. */
+function pangkasTepi(c) {
+  try {
+    var w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = (y * w + x) * 4; if (d[i + 3] < 12 || (d[i] > 244 && d[i + 1] > 244 && d[i + 2] > 244)) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    var pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02); x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    var nw = x1 - x0 + 1, nh = y1 - y0 + 1; if (nw > w * 0.97 && nh > h * 0.97) return null;
+    var c2 = document.createElement('canvas'); c2.width = nw; c2.height = nh; c2.getContext('2d').drawImage(c, x0, y0, nw, nh, 0, 0, nw, nh); return c2;
+  } catch (e) { return null; }
 }
 /** Cap teks di foto (hari ke-, tanggal, jam, nama pelatihan, lokasi) */
 function capFoto(dataUrl, baris) {
@@ -279,9 +298,10 @@ var Xlsx = (function () {
     /** buat(namaBerkas, judulSheet, kolom[], baris[][]) — angka tetap angka, No. HP/NIK tetap teks */
     unduh: function (nama, judul, kolom, baris, opsi) {
       opsi = opsi || {};
-      var rows = [kolom].concat(baris).map(function (r, ri) {
+      var nA = (opsi.atas || []).length;   // v1.3.0: baris judul di atas kepala tabel (opsional)
+      var rows = (opsi.atas || []).map(function (t) { return [t]; }).concat([kolom], baris).map(function (r, ri) {
         return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
-          var ref = kol(ci) + (ri + 1), s = ri === 0 ? ' s="1"' : '';
+          var ref = kol(ci) + (ri + 1), s = ri === nA ? ' s="1"' : ri < nA ? ' s="3"' : '';
           if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + s + '><v>' + v + '</v></c>';
           return '<c r="' + ref + '" t="inlineStr"' + s + '><is><t xml:space="preserve">' + x(v == null ? '' : v) + '</t></is></c>';
         }).join('') + '</row>';
@@ -292,8 +312,8 @@ var Xlsx = (function () {
         { n: '_rels/.rels', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
         { n: 'xl/workbook.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + x(String(judul || 'Data').slice(0, 31).replace(/[\\\/?*\[\]:]/g, ' ')) + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
         { n: 'xl/_rels/workbook.xml.rels', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-        { n: 'xl/styles.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF4"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>' },
-        { n: 'xl/worksheets/sheet1.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + lebar + '</cols><sheetData>' + rows + '</sheetData></worksheet>' }
+        { n: 'xl/styles.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF4"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>' + (nA ? '<cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/></cellXfs>' : '<cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs>') + '</styleSheet>' },
+        { n: 'xl/worksheets/sheet1.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (nA + 1) + '" topLeftCell="A' + (nA + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + lebar + '</cols><sheetData>' + rows + '</sheetData></worksheet>' }
       ];
       unduhBlob(zip(files), nama.replace(/[^\w\- .()]/g, '') + '.xlsx');
     }
@@ -371,6 +391,11 @@ function pasLembar(el, hMm, mMm) {
     if (tinggi > tersedia + 1) { var s = Math.max(0.55, tersedia / tinggi); isi.style.width = (100 / s) + '%'; isi.style.transform = 'scale(' + s.toFixed(4) + ')'; }
   });
 }
+/** v1.3.0: pilihan stempel di bilah cetak bila menu Stempel berisi lebih dari satu stempel */
+function pilihStempelCetak() {
+  var d = (Sesi.boot && Sesi.boot.server && Sesi.boot.server.stempel) || []; if (d.length < 2) return '';
+  return '<select class="inp kecil" data-o="idStempel" title="Stempel">' + d.map(function (x) { return '<option value="' + esc(x.id_berkas) + '"' + (x.utama ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join('') + '</select>';
+}
 function pasHalaman(o, html) { var s = Math.min(1, o.lebarIsi / 210, o.tinggiIsi / 297); return '<div style="width:210mm;transform:scale(' + s.toFixed(3) + ');transform-origin:top left">' + html + '</div>'; }
 var Cetak = {
   /**
@@ -388,8 +413,10 @@ var Cetak = {
       (o.kunciKertas ? '' : '<select class="inp kecil" data-o="kertas">' + Object.keys(KERTAS).map(function (k) { return '<option' + (k === st.kertas ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
       '<select class="inp kecil" data-o="orientasi"><option value="portrait"' + (st.orientasi === 'portrait' ? ' selected' : '') + '>Portrait</option><option value="landscape"' + (st.orientasi === 'landscape' ? ' selected' : '') + '>Landscape</option></select>' +
       '<select class="inp kecil" data-o="margin">' + Object.keys(MARGIN).map(function (k) { return '<option' + (k === st.margin ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>') + (o.alat || '') +
-      (bisaTtd ? '<select class="inp kecil" data-o="idTtd" title="Penanda tangan"><option value="">' + (bolehStempel ? 'Tanpa tanda tangan' : 'Penanda tangan bawaan dokumen') + '</option></select>' + (bolehStempel ? '<label class="cek kecil" title="Stempel"><input type="checkbox" data-o="stempel"' + (st.stempel ? ' checked' : '') + '> Stempel</label>' : '') + '<span class="baris kecil" data-ukuran-stempel hidden><input type="range" min="20" max="55" step="1" data-o="stempelW" aria-label="Ukuran stempel" style="width:90px"></span>' : '') +
-      (o.xlsx ? '<button class="btn btn-garis kecil" data-x="xlsx">' + ik('file-spreadsheet') + ' Excel</button>' : '') + '<button class="btn btn-emas kecil" data-x="cetak">' + ik('printer') + ' Cetak / PDF</button><span class="redup kecil" data-info></span></div>' +
+      (bisaTtd ? '<select class="inp kecil" data-o="idTtd" title="Penanda tangan"><option value="">' + (bolehStempel ? 'Tanpa tanda tangan' : 'Penanda tangan bawaan dokumen') + '</option></select>' + (bolehStempel ? '<label class="cek kecil" title="Stempel"><input type="checkbox" data-o="stempel"' + (st.stempel ? ' checked' : '') + '> Stempel</label>' + pilihStempelCetak() : '') + '<span class="baris kecil" data-ukuran-stempel hidden><input type="range" min="20" max="55" step="1" data-o="stempelW" aria-label="Ukuran stempel" style="width:90px"></span>' : '') +
+      (o.xlsx ? '<button class="btn btn-garis kecil" data-x="xlsx">' + ik('file-spreadsheet') + ' Excel</button>' : '') +
+      (o.pdf ? '<button class="btn btn-garis kecil" data-x="pdf" title="PDF dengan penanda (bookmark) per bagian">' + ik('download') + ' Unduh PDF</button>' + (o.pdf.zip ? '<button class="btn btn-garis kecil" data-x="zip" title="Satu PDF untuk setiap orang, dikemas dalam ZIP">' + ik('folder-down') + ' ZIP per orang</button>' : '') : '') +
+      '<button class="btn btn-emas kecil" data-x="cetak">' + ik('printer') + ' Cetak / PDF</button><span class="redup kecil" data-info></span></div>' +
       (bisaTtd ? '<div class="pita-info kecil" data-tip-stempel hidden style="margin:8px 16px 0">' + ik('move', 's16') + '<span>Geser stempel di pratinjau agar pas menimpa tanda tangan. Posisinya disimpan untuk dokumen jenis ini.</span></div>' : '') +
       '<div class="cetak-area"></div>';
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
@@ -430,6 +457,7 @@ var Cetak = {
       st.lebarIsi = w - 2 * m; st.tinggiIsi = h - 2 * m;
       st.ttd = bisaTtd ? daftarTtd.filter(function (t) { return t.id === st.idTtd; })[0] || null : null;
       st.stempelBerkas = st.ttd ? (st.ttd.id_berkas_stempel || (bolehStempel ? (daftarTtd.filter(function (t) { return t.id_berkas_stempel; })[0] || {}).id_berkas_stempel || '' : '')) : '';
+      if (st.ttd && bolehStempel && st.idStempel) st.stempelBerkas = st.idStempel;   // v1.3.0: stempel dipilih dari menu Stempel
       var kt = KERTAS[st.kertas], dimensi = function (or) { return or === 'landscape' ? { w: kt[1], h: kt[0] } : { w: kt[0], h: kt[1] }; };
       st.ukuranIsi = function (or) { var d = dimensi(or || st.orientasi); return { lebarIsi: d.w - 2 * m, tinggiIsi: d.h - 2 * m }; };
       var hal = o.halaman(st).map(function (x) { return typeof x === 'string' ? { isi: x } : x; }), gaya = document.getElementById('gaya-cetak') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gaya-cetak' }));
@@ -463,11 +491,13 @@ var Cetak = {
     el.addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-o'); if (k === 'stempelW') return;
       if (k === 'stempel') { st.stempel = e.target.checked; pasangStempel(); return; }
+      if (k === 'idStempel') { st.idStempel = e.target.value; gambar(); return; }
       if (k) { st[k] = e.target.value; gambar(); } else if (o.ubah) { o.ubah(e, st); gambar(); }
     });
     el.addEventListener('click', function (e) {
       var x = e.target.closest('[data-x]'); if (!x) return; var a = x.getAttribute('data-x');
       if (a === 'tutup') { el.remove(); document.body.style.overflow = ''; }
+      if ((a === 'pdf' || a === 'zip') && typeof unduhPdfCetak === 'function') unduhPdfCetak(el, o, a, x);   // v1.3.0
       if (a === 'cetak') {
         if (st.ttd && (st.ttd.id_berkas_ttd || (st.stempel && st.stempelBerkas))) T('cetak.catat', { id_ttd: st.ttd.id, judul: o.judul, ttd: !!st.ttd.id_berkas_ttd, stempel: !!(bolehStempel && st.stempel && st.stempelBerkas) }, { diam: true }).catch(function () { });
         if (o.saatCetak) try { o.saatCetak(st); } catch (er) { }
@@ -505,10 +535,21 @@ var KOP_BAWAAN = { tata: 'kiri', kiri: ['LOGO'], kanan: [], tengah: [], alamat: 
 function kopAtur(jenis) { var a = {}; try { a = JSON.parse(App.set('KOP_ATUR') || '{}') || {}; } catch (e) { } return Object.assign({}, KOP_BAWAAN, a.bawaan || {}, (jenis && a[jenis]) || {}); }
 function kopSurat(sub, jenis, opsi) {
   opsi = opsi || {}; var a = opsi.atur || kopAtur(jenis), tinggi = Math.max(10, Math.min(35, Number(a.tinggi) || 22));
+  /* v1.3.0: set logo program menggantikan daftar logo (tata letak, alamat & garis tetap dari Kop surat) */
+  var set = opsi.set && opsi.set.logo && opsi.set.logo.length ? opsi.set : null, skala = {};
+  if (set) {
+    a = Object.assign({}, a); var sisi = { kiri: [], kanan: [], tengah: [] };
+    set.logo.forEach(function (x) { var id = x.id === 'LOGO' || x.id === 'PEMILIK' ? x.id : x.id_berkas; sisi[x.sisi] = sisi[x.sisi] || []; sisi[x.sisi].push(id); skala[id] = x.skala || 1; });
+    a.kiri = sisi.kiri; a.kanan = sisi.kanan; a.tengah = sisi.tengah; a.ukuran = 'seimbang';
+    a.tata = sisi.tengah.length && !sisi.kiri.length && !sisi.kanan.length ? 'tengah' : sisi.kiri.length && sisi.kanan.length ? 'kiri-kanan' : sisi.kiri.length ? 'kiri' : 'kanan';
+    if (a.tata === 'tengah') a.tengah = sisi.tengah; else if (sisi.tengah.length) a.kanan = a.kanan.concat(sisi.tengah);
+  }
+  var seimbang = a.ukuran === 'seimbang' ? ' data-seimbang="' + tinggi + '"' : '';
   var img = function (id) {
-    if (id === 'LOGO') return '<img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + '>';
-    if (id === 'PEMILIK') return opsi.pemilik ? '<img alt="" data-berkas="' + esc(opsi.pemilik) + '">' : '';
-    return id ? '<img alt="" data-berkas="' + esc(id) + '">' : '';
+    var sk = seimbang ? seimbang + ' data-skala="' + (skala[id] || 1) + '"' : '';
+    if (id === 'LOGO') return '<img alt=""' + sk + ' src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + '>';
+    if (id === 'PEMILIK') return opsi.pemilik ? '<img alt=""' + sk + ' data-berkas="' + esc(opsi.pemilik) + '">' : '';
+    return id ? '<img alt=""' + sk + ' data-berkas="' + esc(id) + '">' : '';
   };
   var grup = function (daftar) { var h = (daftar || []).map(img).filter(String).join(''); return h ? '<div class="kop-logo">' + h + '</div>' : ''; };
   var alamat = esc([App.set('ALAMAT'), App.set('TELEPON'), App.set('EMAIL_KANTOR'), App.set('WEBSITE')].filter(String).join(' · '));
@@ -519,5 +560,14 @@ function kopSurat(sub, jenis, opsi) {
     : '<div class="kop" style="--kop-h:' + tinggi + 'mm;' + garis + '">' + kiri + teks + kanan + '</div>';
   return badan + (a.alamat === 'bawah' ? '<div class="kop-alamat">' + alamat + '</div>' : '');
 }
+/** v1.3.0: besar logo diseimbangkan menurut luas (bukan lebar), dibatasi tinggi kop dan lebar 4 cm. skala = geser per logo. */
+function seimbangLogo(im) {
+  var nw = im.naturalWidth, nh = im.naturalHeight; if (!nw || !nh) return;
+  var r = nw / nh, sk = Math.max(0.6, Math.min(1.6, Number(im.getAttribute('data-skala')) || 1)), hMaks = Number(im.getAttribute('data-seimbang')) || 22;
+  var luas = 300 * sk * sk, h = Math.sqrt(luas / r), w = h * r;
+  h = Math.max(8, Math.min(Math.min(20, hMaks), h)); w = h * r; if (w > 40) { w = 40; h = w / r; }
+  im.style.height = h.toFixed(1) + 'mm'; im.style.width = w.toFixed(1) + 'mm'; im.style.maxWidth = 'none';
+}
+document.addEventListener('load', function (e) { var t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-seimbang')) seimbangLogo(t); }, true);
 /** QR sebagai SVG (pustaka kecil di qr.js) */
 function qrSvg(teks, ukuran) { try { return QR.svg(teks, ukuran || 96); } catch (e) { return ''; } }

@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.2.1';
+var VERSI_APP = '1.3.0';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -179,6 +179,18 @@ aksiBaca('auth.boot dash.data siswa.list siswa.get siswa.nik program.list progra
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
+/** v1.3.0: versi (kolom diubah) data yang terakhir dibaca. Dikirim saat menyimpan; server menolak bila data sudah diubah orang lain. */
+var VersiData = {
+  v: {},
+  AKSI: { 'siswa.simpan': 1, 'instruktur.simpan': 1, 'program.simpan': 1, 'user.simpan': 1, 'tagihan.simpan': 1, 'pendataan.simpan': 2, 'master.simpan': 1, 'desain.simpan': 1, 'psikotes.soal.simpan': 1, 'psikotes.paket.simpan': 1 },
+  idTulis: function (aksi, p) { var j = this.AKSI[aksi]; if (!j || !p) return ''; return String((j === 2 ? p.id : p.data && p.data.id) || ''); },
+  catat: function (x, d) {
+    if (!x || typeof x !== 'object' || d > 5) return;
+    if (Array.isArray(x)) { for (var i = 0; i < x.length && i < 5000; i++) this.catat(x[i], d + 1); return; }
+    if (x.id && x.diubah && typeof x.id === 'string') this.v[x.id] = String(x.diubah);
+    for (var k in x) { var n = x[k]; if (n && typeof n === 'object') this.catat(n, d + 1); }
+  }
+};
 var API = {
   token: '', putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
@@ -186,6 +198,7 @@ var API = {
     if (!CFG.GAS_API_URL) return Promise.reject(new ApiError('SETUP', 'Alamat server belum diisi. Buka js/config.js lalu isi GAS_API_URL dengan URL /exec Apps Script.'));
     var self = this, req = { action: action, token: this.token, payload: payload || {} };
     if (o.sesudah) req.payload._sesudah = o.sesudah;
+    var epAwal = Data.epoch, idVersi = VersiData.idTulis(action, req.payload); if (idVersi && VersiData.v[idVersi]) req.payload = Object.assign({}, req.payload, { _versi: VersiData.v[idVersi] });   // v1.3.0: cegah edit saling timpa
     if (!o.diam) Muat.mulai();
     return this._kirim(req, o, 0).then(function (res) {
       if (!o.diam) Muat.selesai();
@@ -199,6 +212,8 @@ var API = {
         throw new ApiError(er.code, er.message, er.fields);
       }
       if (!BACA[action] && action !== 'batch') Data.setelahTulis(o.sesudah, res.sesudah);
+      if (idVersi) delete VersiData.v[idVersi];
+      if (Data.epoch === epAwal || !BACA[action]) VersiData.catat(res.data, 0);   // bacaan yang dimulai sebelum ada simpanan lain diabaikan
       return o.lengkap ? res : res.data;
     }, function (err) { if (!o.diam) Muat.selesai(); throw err instanceof ApiError ? err : new ApiError('JARINGAN', (err && err.message) || 'Koneksi gagal.'); });
   },
@@ -375,6 +390,11 @@ var App = {
     var gelap = gelapUser ? gelapUser === 'ya' : this.setting.MODE_GELAP === 'ya';
     if (gelap) document.documentElement.setAttribute('data-gelap', '1'); else document.documentElement.removeAttribute('data-gelap');
     document.title = this.setting.NAMA_APLIKASI || 'Sistem Manajemen Siswa';
+    /* v1.3.0: corak latar, posisi menu, jenis huruf, kecepatan animasi (bawaan = tampilan sebelumnya) */
+    var de = document.documentElement, atr = function (k, v, bawaan) { if (v && v !== bawaan) de.setAttribute(k, v); else de.removeAttribute(k); }, tutup = null;
+    atr('data-corak', this.setting.CORAK_LATAR, 'polos'); atr('data-menu-posisi', this.setting.POSISI_MENU, 'kiri'); atr('data-huruf', this.setting.JENIS_HURUF, 'bawaan'); atr('data-animasi', this.setting.ANIMASI, 'normal');
+    try { tutup = localStorage.getItem('smsp_menu_tutup'); } catch (e) { }
+    atr('data-menu-tutup', tutup === 'ya' && ['kiri', 'kanan', '', undefined].indexOf(this.setting.POSISI_MENU) > -1 ? 'ya' : '', '');
   },
   setelJam: function (serverNow) { this.selisihJam = (serverNow || Date.now()) - Date.now(); },
   /** Waktu sekarang menurut jam server & zona waktu Pengaturan (benar walau jam perangkat salah) */
