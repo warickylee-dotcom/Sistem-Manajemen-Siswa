@@ -257,10 +257,22 @@ function kameraAbsen(judul) {
 /* =====================================================================
  * 4. PENEMPATAN — pilih dari data siswa atau tambah orang baru
  * =================================================================== */
-function pilihCalonPenempatan(P, rows, ctx) {
-  var sudah = {}; (rows || []).forEach(function (r) { sudah[r.id_orang] = 1; });
+function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
+  // v1.4.1: program penempatan bisa dipilih, plus lokasi & tanggal mulai ditempatkan
+  semuaProg = semuaProg && semuaProg.length ? semuaProg : [P];
+  var progDipilih = P, sudah = {};
+  var hitungSudah = function () { sudah = {}; (semuaBaris || rows || []).forEach(function (r) { if (!semuaBaris || r.id_program_penempatan === progDipilih.id) sudah[r.id_orang] = 1; }); };
+  hitungSudah();
   var st = { tab: 'pilih', q: '', asal: '', pilih: {} }, daftar = null;
-  var m = Modal.buka({ judul: 'Tambah ke ' + P.nama, lebar: 'lebar', isi: '<div class="tab" id="pc-tab"><button data-pc="pilih" class="aktif">' + ik('users', 's14') + ' Pilih dari data ' + esc(istilah('SISWA').toLowerCase()) + '</button><button data-pc="baru">' + ik('user-plus', 's14') + ' Tambah orang baru</button></div><div id="pc-isi" class="mt16"></div>',
+  var blokPenempatan = '<div class="kartu tipis mb16 pc-tempat" style="box-shadow:none;border:1px solid var(--c-garis)"><b class="kecil baris" style="gap:6px">' + ik('map-pin', 's14') + ' Data penempatan</b>' +
+    '<div class="grid g3 mt8" style="gap:12px">' +
+    '<div class="isian"><label>Program penempatan <span class="wajib">*</span></label><select class="inp" id="pc-prog">' + semuaProg.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === P.id ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="isian"><label>Perusahaan / lokasi penempatan</label><input class="inp" id="pc-pers" data-kapital placeholder="Mis. PT Maju Jaya"></div>' +
+    '<div class="isian"><label>Mulai ditempatkan</label><input class="inp" id="pc-mulai" type="date"></div>' +
+    '<div class="isian"><label>Kota</label><input class="inp" id="pc-kota" data-kapital></div>' +
+    '<div class="isian"><label>Negara</label><input class="inp" id="pc-negara" data-kapital placeholder="Mis. Indonesia, Jepang"></div>' +
+    '<p class="redup kecil" style="align-self:end;margin:0 0 10px">Lokasi & tanggal boleh dikosongkan dan diisi nanti.</p></div></div>';
+  var m = Modal.buka({ judul: 'Tambah ke ' + (typeof labelMenuPenempatan === 'function' ? labelMenuPenempatan() : 'Penempatan'), lebar: 'lebar', isi: blokPenempatan + '<div class="tab" id="pc-tab"><button data-pc="pilih" class="aktif">' + ik('users', 's14') + ' Pilih dari data ' + esc(istilah('SISWA').toLowerCase()) + '</button><button data-pc="baru">' + ik('user-plus', 's14') + ' Tambah orang baru</button></div><div id="pc-isi" class="mt16"></div>',
     kaki: '<span class="redup kecil tumbuh" id="pc-n"></span><button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pc-ok">Tambahkan</button>' });
   var isi = $('#pc-isi', m.el);
   var hitung = function () { var n = Object.keys(st.pilih).length; $('#pc-n', m.el).textContent = st.tab === 'pilih' ? n + ' dipilih' : ''; $('#pc-ok', m.el).textContent = st.tab === 'pilih' ? (n ? 'Tambahkan ' + n + ' orang' : 'Tambahkan') : 'Simpan orang baru'; };
@@ -303,18 +315,23 @@ function pilihCalonPenempatan(P, rows, ctx) {
     var a = e.target.closest('[data-asal]'); if (a) { st.asal = a.getAttribute('data-asal'); $$('[data-asal]', m.el).forEach(function (x) { x.classList.toggle('aktif', x === a); }); gambarDaftar(); return; }
     if (e.target.closest('#pc-ke-baru')) { st.tab = 'baru'; gambar(); }
   });
+  $('#pc-prog', m.el).onchange = function () {
+    var id = this.value; progDipilih = semuaProg.filter(function (x) { return x.id === id; })[0] || P;
+    hitungSudah(); Object.keys(st.pilih).forEach(function (k) { if (sudah[k]) delete st.pilih[k]; }); gambarDaftar(); hitung();
+  };
+  var lokasi = function () { var v = function (id) { return ($('#' + id, m.el).value || '').trim(); }; return { perusahaan_penempatan: v('pc-pers'), kota: v('pc-kota'), negara: v('pc-negara'), mulai_ditempatkan: v('pc-mulai') }; };
   m.el.addEventListener('change', function (e) { if (e.target.closest('#pc-daftar') && e.target.type === 'checkbox') { if (e.target.checked) st.pilih[e.target.value] = 1; else delete st.pilih[e.target.value]; hitung(); } });
   $('#pc-ok', m.el).onclick = function () {
     if (st.tab === 'pilih') {
       var ids = Object.keys(st.pilih); if (!ids.length) { Toast.galat('Centang minimal satu orang, atau pilih tab "Tambah orang baru".'); return; }
-      sibuk(this, function () { return T('pendataan.tambah', { id_program_penempatan: P.id, ids: ids }).then(function (r) { m.tutup(); Toast.sukses(r.jumlah + ' orang ditambahkan ke ' + P.nama + '.'); ctx.segarkan(); }, tampilGalat); });
+      sibuk(this, function () { return T('pendataan.tambah', { id_program_penempatan: progDipilih.id, ids: ids, lokasi: lokasi() }).then(function (r) { m.tutup(); Toast.sukses(r.jumlah + ' orang ditambahkan ke ' + progDipilih.nama + '.'); if (ctx.st) ctx.st.prog = progDipilih.id; ctx.segarkan(); }, tampilGalat); });
       return;
     }
     var v = function (id) { return ($('#' + id, m.el).value || '').trim(); };
     var data = { nama: v('ob-nama'), no_hp: v('ob-hp'), email: v('ob-email'), jenis_kelamin: v('ob-jk'), tempat_lahir: v('ob-tl'), tanggal_lahir: v('ob-tgl'), kab_kota: v('ob-kota'), pendidikan: v('ob-pend'), nik: v('ob-nik'), asal: v('ob-asal'), catatan: v('ob-cat') };
     if (!data.nama) { Toast.galat('Isi nama.'); $('#ob-nama', m.el).focus(); return; }
     sibuk(this, function () {
-      return T('pendataan.orangbaru', { id_program_penempatan: P.id, data: data }).then(function (r) { m.tutup(); Toast.sukses(r.nama + ' ditambahkan ke ' + P.nama + '.'); ctx.segarkan(); }, function (er) {
+      return T('pendataan.orangbaru', { id_program_penempatan: progDipilih.id, data: data, lokasi: lokasi() }).then(function (r) { m.tutup(); Toast.sukses(r.nama + ' ditambahkan ke ' + progDipilih.nama + '.'); if (ctx.st) ctx.st.prog = progDipilih.id; ctx.segarkan(); }, function (er) {
         $('#ob-galat', m.el).innerHTML = '<div class="galat-pil mt8">' + ik('circle-alert') + esc(er.message) + (er.fields ? ' ' + esc(Object.keys(er.fields).filter(function (k) { return k !== 'id_lama'; }).map(function (k) { return er.fields[k]; }).join(' ')) : '') + '</div>';
       });
     });
@@ -512,8 +529,9 @@ function tabPersetujuanStempel(w, ctx) {
       h += '<h4 class="mb8">Tanda tangan pribadi</h4>' + tabel({ baris: d.ttd, tanpaKaki: true, per: 200, kolom: [
         { label: 'Pengguna', render: function (r) { return '<span class="utama">' + esc(r.nama) + '</span><span class="sub">' + esc(r.peran + (r.jabatan ? ' · ' + r.jabatan : '')) + '</span>'; } },
         { label: 'Tanda tangan', render: function (r) { return '<img alt="" data-berkas="' + esc(r.id_berkas_ttd) + '" style="max-height:44px;max-width:160px">'; } },
-        { label: 'Status', render: function (r) { return pill(r.status === 'Menunggu' ? 'Menunggu' : r.status === 'Ditolak' ? 'Ditolak' : 'Aktif') + (r.status === 'Disetujui (sebelum v1.4)' ? '<div class="redup kecil">diunggah sebelum v1.4</div>' : r.penyetuju ? '<div class="redup kecil">' + esc(r.penyetuju) + '</div>' : '') + (r.catatan ? '<div class="redup kecil">' + esc(r.catatan) + '</div>' : ''); } },
-        { label: 'Aksi', kls: 'aksi', render: function (r) { return r.status === 'Menunggu' ? '<button class="aksi-pil" data-ttdok="' + r.id + '">Setujui</button><button class="aksi-pil merah" data-ttdno="' + r.id + '">Tolak</button>' : r.status === 'Ditolak' ? '<button class="aksi-pil" data-ttdok="' + r.id + '">Setujui</button>' : '<button class="aksi-pil merah" data-ttdno="' + r.id + '">Cabut</button>'; } }],
+        { label: 'Status', render: function (r) { return pill(r.status === 'Menunggu' ? 'Menunggu' : r.status === 'Ditolak' ? 'Ditolak' : 'Aktif') + (r.status === 'Disetujui (sebelum v1.4)' ? '<div class="redup kecil">diunggah sebelum v1.4</div>' : r.penyetuju ? '<div class="redup kecil">' + esc(r.penyetuju) + '</div>' : '') + (r.catatan ? '<div class="redup kecil">' + esc(r.catatan) + '</div>' : ''); } }].concat(d.bisa_hapus ? [
+        { label: 'Terakhir dipakai', render: function (r) { return r.terakhir_pakai ? esc(fTgl(String(r.terakhir_pakai).slice(0, 10), 'pendek')) + '<div class="redup kecil">' + esc(String(r.terakhir_pakai).slice(11, 16)) + '</div>' : '<span class="redup kecil">Belum tercatat</span>'; } }] : []).concat([
+        { label: 'Aksi', kls: 'aksi', render: function (r) { return (r.status === 'Menunggu' ? '<button class="aksi-pil" data-ttdok="' + r.id + '">Setujui</button><button class="aksi-pil merah" data-ttdno="' + r.id + '">Tolak</button>' : r.status === 'Ditolak' ? '<button class="aksi-pil" data-ttdok="' + r.id + '">Setujui</button>' : '<button class="aksi-pil merah" data-ttdno="' + r.id + '">Cabut</button>') + (d.bisa_hapus ? '<button class="aksi-pil merah" data-ttdhapus="' + r.id + '" title="Hapus tanda tangan yang tidak dipakai lagi">' + ik('trash-2', 's14') + ' Hapus</button>' : ''); } }]),
         kosong: kosong('pen-line', 'Belum ada tanda tangan pribadi', 'Pengguna mengunggah tanda tangan di menu Akun saya.') });
     }
     h += '<h4 class="mt24 mb8">' + (d.penyetuju ? 'Pemakaian stempel per dokumen' : 'Permintaan saya') + '</h4>' + tabel({ baris: d.stempel, tanpaKaki: true, per: 200, kolom: [
@@ -542,6 +560,12 @@ function tabPersetujuanStempel(w, ctx) {
       else if ((b = e.target.closest('[data-stok]'))) putus('stempel.putus', b.getAttribute('data-stok'), true, 'Setujui pemakaian');
       else if ((b = e.target.closest('[data-stno]'))) putus('stempel.putus', b.getAttribute('data-stno'), false, 'Tolak pemakaian');
       else if ((b = e.target.closest('[data-stcabut]'))) putus('stempel.putus', b.getAttribute('data-stcabut'), false, 'Cabut persetujuan', true);
+      else if ((b = e.target.closest('[data-ttdhapus]'))) {
+        var idH = b.getAttribute('data-ttdhapus'), orangH = (d.ttd || []).filter(function (x) { return x.id === idH; })[0] || {};
+        konfirmasi('Hapus tanda tangan ' + (orangH.nama || '') + '?', 'Tanda tangan ini tidak bisa dipakai lagi di dokumen baru. Dokumen yang sudah dicetak tidak berubah. Pemiliknya bisa mengunggah tanda tangan baru di Akun saya.', { bahaya: true, ya: 'Hapus tanda tangan' }).then(function (y) {
+          if (y) T('ttd.hapus', { id: idH }).then(function () { Toast.sukses('Tanda tangan dihapus.'); tabPersetujuanStempel(w, ctx); }, tampilGalat);
+        });
+      }
     };
   }, function (er) { w.innerHTML = kosong('cloud-off', 'Gagal memuat', esc(er.message)); });
 }

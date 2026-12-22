@@ -77,10 +77,10 @@ Router.daftar('dashboard', {
       var filterAktif = !!(st.filter.tahun || st.filter.kejuruan);
       ctx.el.innerHTML =
         '<div class="grid tata-dash" style="grid-template-columns:minmax(0,1fr) 300px;align-items:start"><div class="kolom jarak-24">' +
-        '<section class="hero"><div class="tumbuh" style="z-index:1"><h1>Selamat datang kembali, ' + esc(String(me.nama).split(' ')[0]) + '!</h1><p>Pantau pelatihan, peserta, dan penempatan hari ini.</p>' + (Sesi.boleh('program.kelola') ? '<a class="btn btn-putih" href="#/program?baru=1">Tambah ' + esc(istilah('PROGRAM')) + ' ' + ik('arrow-right', 's16') + '</a>' : '') + '</div>' +
+        (typeof heroDashboard === 'function' ? heroDashboard(d) : '<section class="hero"><div class="tumbuh" style="z-index:1"><h1>Selamat datang kembali, ' + esc(String(me.nama).split(' ')[0]) + '!</h1><p>Pantau pelatihan, peserta, dan penempatan hari ini.</p>' + (Sesi.boleh('program.kelola') ? '<a class="btn btn-putih" href="#/program?baru=1">Tambah ' + esc(istilah('PROGRAM')) + ' ' + ik('arrow-right', 's16') + '</a>' : '') + '</div>' +
           '<div class="kaca-kolom"><div class="kaca"><b id="jam-hero">' + n.jam + ' ' + n.zona + '</b><small>' + fTgl(n.ymd, 'hari') + (masuk ? ' · Masuk ' + ('0' + masuk.getHours()).slice(-2) + '.' + ('0' + masuk.getMinutes()).slice(-2) : '') + '</small></div>' +
           '<div class="kaca baris antara"><div><div class="sub">' + esc(istilah('PROGRAM')) + ' berjalan</div><b>' + d.berjalan + '</b></div>' + sparkline(pendaftar) + '</div></div>' +
-          '<div class="ilustrasi"><img alt="" src="assets/dashboard.webp"></div></section>' +
+          '<div class="ilustrasi"><img alt="" src="assets/dashboard.webp"></div></section>') +
         (aksi.length ? '<div class="grid g4 aksi-grid" style="gap:16px">' + aksi.map(function (a) { return '<a class="kartu tipis aksi-cepat klik" href="' + a[4] + '" style="text-decoration:none;color:inherit"><span class="ubin-ikon ' + a[1] + '">' + ik(a[0]) + '</span><h4>' + esc(a[2]) + '</h4><span class="btn ' + a[5] + ' blok">' + esc(a[3]) + '</span></a>'; }).join('') + '</div>' : '') +
         '<div class="kartu tipis dash-filter"><div class="baris" style="gap:8px;flex-wrap:wrap">' + ik('filter', 's16') +
           '<select class="inp kecil" id="df-tahun" aria-label="Tahun"><option value="">Semua tahun</option>' + d.filter.tahun.map(function (t) { return '<option' + (t === st.filter.tahun ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
@@ -93,6 +93,7 @@ Router.daftar('dashboard', {
         '<section class="kartu"><div class="kartu-judul"><h3>' + esc(istilah('PROGRAM')) + ' Mendatang</h3><a class="tautan-kecil" href="#/program">Lihat semua</a></div>' + (d.mendatang.length ? d.mendatang.map(function (p) { var t = keTgl(p.mulai); return '<a class="jadwal-baris" href="#/program/' + p.id + '" style="text-decoration:none;color:inherit"><div class="blok-tgl"><b>' + t.getDate() + '</b><small>' + BULAN[t.getMonth()].slice(0, 3).toUpperCase() + '</small></div><div class="tumbuh potong"><b class="potong" style="display:block;font-size:13.5px">' + esc(p.nama) + '</b><span class="redup kecil">' + p.peserta + ' peserta · ' + esc(p.lokasi || '') + '</span></div>' + pill(p.status === 'Pendaftaran dibuka' ? 'Dibuka' : p.status) + '</a>'; }).join('') : '<p class="redup kecil">Belum ada program mendatang.</p>') + '</section>' +
         '<section class="kartu"><div class="kartu-judul"><h3>Pengumuman</h3></div><div id="pg-isi"></div><div class="titik-geser" id="pg-titik">' + pg.map(function (x, i) { return '<i data-i="' + i + '" class="' + (i ? '' : 'aktif') + '"></i>'; }).join('') + '</div></section>' +
         '</div></div>';
+      if (typeof pasangHero === 'function') pasangHero(ctx, d);   // v1.4.1
       var grid = $('#dash-grid', ctx.el), panel = $('#dash-atur', ctx.el);
       var gambarGrid = function () {
         grid.classList.toggle('dash-ubah', !!st.ubah);
@@ -623,20 +624,27 @@ Router.daftar('psikotes-saya', {
 });
 function lembarTesPsi(s, selesai, mode) {
   mode = mode || {};   // v1.4.0: { token } = dikerjakan lewat link pribadi tanpa akun
-  var jaw = Object.assign({}, s.jawaban), i = Math.min(s.posisi || 0, s.soal.length - 1), sisa = s.sisa_dtk, kotor = {}, akhirKirim = Date.now(), tutup = false;
+  var jaw = Object.assign({}, s.jawaban), i = Math.min(s.posisi || 0, s.soal.length - 1), sisa = s.sisa_dtk, kotor = {}, akhirKirim = Date.now(), tutup = false, kirimJalan = false;
+  /* v1.4.1: cadangan jawaban di perangkat — tidak hilang walau sinyal putus / halaman tertutup */
+  var kunciLokal = 'smsp_tes_' + (mode.token ? String(mode.token).slice(0, 24) : s.id), adaSoal = {};
+  s.soal.forEach(function (q) { adaSoal[q.id] = 1; });
+  try { var cad = JSON.parse(localStorage.getItem(kunciLokal) || 'null'); if (cad && cad.j) { Object.keys(cad.j).forEach(function (k) { if (adaSoal[k] && jaw[k] !== cad.j[k]) { jaw[k] = kotor[k] = cad.j[k]; } }); if (cad.i > i && cad.i < s.soal.length) i = cad.i; } } catch (e) { }
+  var simpanLokal = function () { try { localStorage.setItem(kunciLokal, JSON.stringify({ j: jaw, i: i, t: Date.now() })); } catch (e) { } };
   var el = document.createElement('div'); el.className = 'tes-layar'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Lembar tes');
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   var keluar = function (e) { if (!tutup) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', keluar);
   var kirim = function (paksa) {
-    if (!Object.keys(kotor).length && !paksa) return Promise.resolve();
-    var isi = Object.assign({}, kotor); kotor = {}; akhirKirim = Date.now();
-    return T(mode.token ? 'publik.tes.jawab' : 'psikotes.jawab', mode.token ? { token: mode.token, jawaban: isi, posisi: i } : { id: s.id, jawaban: isi, posisi: i }, { diam: true }).then(function (r) { if (r && r.waktu_habis) akhiri(true); else if (r && r.sisa_dtk !== undefined) sisa = Math.min(sisa, r.sisa_dtk); }, function () { Object.assign(kotor, isi); });
+    if ((!Object.keys(kotor).length && !paksa) || (kirimJalan && !paksa)) return Promise.resolve();
+    var isi = Object.assign({}, kotor); kotor = {}; akhirKirim = Date.now(); kirimJalan = true;
+    // v1.4.1: kirim SEMUA jawaban (bukan hanya yang baru) agar tidak ada yang tertinggal walau ada kiriman yang gagal
+    return T(mode.token ? 'publik.tes.jawab' : 'psikotes.jawab', mode.token ? { token: mode.token, jawaban: jaw, posisi: i } : { id: s.id, jawaban: jaw, posisi: i }, { diam: true }).then(function (r) { kirimJalan = false; if (r && r.waktu_habis) akhiri(true); else if (r && r.sisa_dtk !== undefined) sisa = Math.min(sisa, r.sisa_dtk); }, function () { kirimJalan = false; Object.assign(kotor, isi); });
   };
   var akhiri = function (waktuHabis) {
     if (tutup) return; tutup = true; clearInterval(jam);
     el.innerHTML = '<div class="tes-tengah"><div class="sk" style="width:64px;height:64px;border-radius:50%"></div><p>Menyimpan jawaban…</p></div>';
     T(mode.token ? 'publik.tes.selesai' : 'psikotes.selesai', mode.token ? { token: mode.token, jawaban: jaw } : { id: s.id, jawaban: jaw }, { batasMs: 60000 }).then(function (r) {
+      try { localStorage.removeItem(kunciLokal); } catch (e) { }
       el.innerHTML = '<div class="tes-tengah"><span class="ubin-ikon hijau" style="width:64px;height:64px">' + ik('circle-check', 's32') + '</span><h2>' + (waktuHabis ? 'Waktu habis — jawaban tersimpan' : 'Tes selesai') + '</h2>' +
         (r.ringkas && r.ringkas.kode ? '<p>Minat kerja Anda: <b class="mono" style="font-size:20px">' + esc(r.ringkas.kode) + '</b></p>' : '<p class="redup">Terima kasih. Hasil akan disampaikan oleh admin.</p>') + '<button class="btn btn-emas" data-x="tutup">Kembali</button></div>';
     }, function (er) { tutup = false; Toast.galat(er.message); gambar(); });
@@ -654,13 +662,13 @@ function lembarTesPsi(s, selesai, mode) {
     tulisWaktu();
   };
   var tulisWaktu = function () { var w = $('#tes-waktu span', el); if (!w) return; var m = Math.floor(sisa / 60), d = sisa % 60; w.textContent = m + ':' + ('0' + d).slice(-2); $('#tes-waktu', el).classList.toggle('mepet', sisa <= 120); };
-  var ke = function (n) { i = Math.max(0, Math.min(s.soal.length - 1, n)); gambar(); if (Object.keys(kotor).length >= 5 || Date.now() - akhirKirim > 20000) kirim(); };
+  var ke = function (n) { i = Math.max(0, Math.min(s.soal.length - 1, n)); gambar(); simpanLokal(); if (Object.keys(kotor).length >= 8 || Date.now() - akhirKirim > 45000) kirim(); };
   var tanyaSelesai = function () {
     var kosongN = s.soal.length - Object.keys(jaw).length;
     konfirmasi('Selesaikan tes?', kosongN ? '<b>' + kosongN + ' soal belum dijawab.</b> Soal yang kosong tidak dinilai. Setelah selesai, jawaban tidak bisa diubah.' : 'Semua soal sudah dijawab. Setelah selesai, jawaban tidak bisa diubah.', { ya: 'Ya, selesai' }).then(function (y) { if (y) akhiri(false); });
   };
   el.addEventListener('click', function (e) {
-    var j = e.target.closest('[data-j]'); if (j) { var q = s.soal[i]; jaw[q.id] = kotor[q.id] = Number(j.getAttribute('data-j')); $$('[data-j]', el).forEach(function (b) { b.classList.toggle('dipilih', b === j); b.setAttribute('aria-checked', b === j); }); if (i < s.soal.length - 1) setTimeout(function () { ke(i + 1); }, q.jenis === 'likert' ? 180 : 260); else gambar(); return; }
+    var j = e.target.closest('[data-j]'); if (j) { var q = s.soal[i]; jaw[q.id] = kotor[q.id] = Number(j.getAttribute('data-j')); simpanLokal(); $$('[data-j]', el).forEach(function (b) { b.classList.toggle('dipilih', b === j); b.setAttribute('aria-checked', b === j); }); if (i < s.soal.length - 1) setTimeout(function () { ke(i + 1); }, q.jenis === 'likert' ? 180 : 260); else gambar(); return; }
     var x = e.target.closest('[data-x]'); if (!x) return; var a = x.getAttribute('data-x');
     if (a === 'mundur') ke(i - 1); if (a === 'maju') { if (i === s.soal.length - 1) tanyaSelesai(); else ke(i + 1); }
     if (a === 'selesai') tanyaSelesai();
@@ -673,7 +681,7 @@ function lembarTesPsi(s, selesai, mode) {
     if (e.key === 'ArrowRight') ke(i + 1); if (e.key === 'ArrowLeft') ke(i - 1);
   };
   document.addEventListener('keydown', tombol);
-  var jam = setInterval(function () { if (tutup) return; sisa = Math.max(0, sisa - 1); tulisWaktu(); if (sisa === 0) { kirim(true).then(function () { akhiri(true); }); } else if (Date.now() - akhirKirim > 30000) kirim(); }, 1000);
+  var jam = setInterval(function () { if (tutup) return; sisa = Math.max(0, sisa - 1); tulisWaktu(); if (sisa === 0) { kirim(true).then(function () { akhiri(true); }); } else if (Date.now() - akhirKirim > 45000) kirim(); }, 1000);
   document.addEventListener('visibilitychange', function () { if (document.hidden && !tutup) kirim(); });
   gambar();
 }

@@ -150,7 +150,7 @@ function formBayar(t, ctx) {
 /* ================= PENEMPATAN KERJA ================= */
 var WARNA_TAHAP = ['#CBD5E1', 'var(--c-primer)', 'var(--c-aksen)', '#2A9D8F', 'var(--c-hijau)', '#5B7DB1', '#8A6A1F'];
 Router.daftar('penempatan', {
-  judul: 'Penempatan Kerja', sub: 'Penempatan Kerja / Papan Tahapan', izin: 'penempatan.lihat', muat: function () { return [['penempatan.data', {}]]; },
+  judul: function () { return typeof labelMenuPenempatan === 'function' ? labelMenuPenempatan() : 'Penempatan/OJT'; }, sub: function () { return (typeof labelMenuPenempatan === 'function' ? labelMenuPenempatan() : 'Penempatan/OJT') + ' / Papan Tahapan'; }, izin: 'penempatan.lihat', muat: function () { return [['penempatan.data', {}]]; },
   render: function (ctx) {
     var st = ctx.st; st.tampil = st.tampil || 'papan';
     return Q('penempatan.data', {}).then(function (d) {
@@ -161,7 +161,7 @@ Router.daftar('penempatan', {
       var kelola = Sesi.boleh('penempatan.kelola'), apn = Sesi.boot.me.role === 'APN';
       ctx.el.innerHTML = (apn ? '<div class="grid g3 mb24" style="grid-template-columns:repeat(' + Math.min(6, P.tahap.length + 1) + ',minmax(0,1fr))"><div class="stat"><div class="lbl">Pendataan</div><div class="nilai">' + rows.length + '</div></div>' + P.tahap.map(function (t) { return '<div class="stat"><div class="lbl">' + esc(t) + '</div><div class="nilai">' + rows.filter(function (r) { return r.tahap === t; }).length + '</div></div>'; }).join('') + '</div>' : '') +
         '<div class="baris bungkus mb24">' + d.program.map(function (p) { return '<button class="btn ' + (p.id === st.prog ? 'btn-navy' : 'btn-garis') + '" data-prog="' + p.id + '">' + esc(p.nama.replace(/^Penempatan /, '')) + '</button>'; }).join('') + (kelola ? '<button class="btn btn-hantu" style="border:1.5px dashed var(--c-garis)" id="pp-baru">+ Program</button>' : '') +
-        '<span class="tumbuh"></span>' + (kelola ? '<button class="btn btn-garis kecil" id="pd-tambah">' + ik('user-plus', 's16') + ' Tambah peserta</button><button class="btn btn-hantu ikon kecil" id="pp-ubah" aria-label="Atur tahap">' + ik('settings-2', 's16') + '</button>' : '') + '<button class="btn btn-garis kecil" id="pd-xlsx">' + ik('download', 's16') + '</button><div class="segmen"><button data-tampil="papan" class="' + (st.tampil === 'papan' ? 'aktif' : '') + '">Papan</button><button data-tampil="tabel" class="' + (st.tampil === 'tabel' ? 'aktif' : '') + '">Tabel</button></div></div><div id="pp-isi"></div>';
+        '<span class="tumbuh"></span>' + (kelola ? '<button class="btn btn-garis kecil" id="pd-tambah">' + ik('user-plus', 's16') + ' Tambah peserta</button><button class="btn btn-hantu kecil" id="pp-ubah" title="Ubah nama, tahap, atau hapus program ini">' + ik('settings-2', 's16') + ' Atur program</button>' : '') + '<button class="btn btn-garis kecil" id="pd-xlsx">' + ik('download', 's16') + '</button><div class="segmen"><button data-tampil="papan" class="' + (st.tampil === 'papan' ? 'aktif' : '') + '">Papan</button><button data-tampil="tabel" class="' + (st.tampil === 'tabel' ? 'aktif' : '') + '">Tabel</button></div></div><div id="pp-isi"></div>';
       var isi = $('#pp-isi', ctx.el);
       if (st.tampil === 'papan') {
         isi.innerHTML = '<div class="papan">' + P.tahap.map(function (t, i) { var k = rows.filter(function (r) { return r.tahap === t; }); return '<div class="kolom-papan" data-tahap="' + esc(t) + '" style="--warna:' + WARNA_TAHAP[i % 7] + '"><h4>' + esc(t) + ' <span class="hitung">' + k.length + '</span></h4>' +
@@ -175,7 +175,7 @@ Router.daftar('penempatan', {
         }
       } else {
         isi.innerHTML = tabel({ baris: rows, per: 50, satuan: 'orang', kolom: [{ label: 'Nama', render: function (r) { return '<span class="utama">' + namaKlik(r.nama, r.id_orang) + '</span><span class="sub">' + esc(r.kab_kota || '') + (r.umur ? ' · ' + r.umur + ' th' : '') + '</span>'; } }, { label: 'Tahap', render: function (r) { return pill(r.tahap) + '<span class="sub">' + fTgl(r.tanggal_tahap, 'pendek') + '</span>'; } },
-          { label: 'Penempatan', render: function (r) { return esc(r.perusahaan_penempatan || '–') + '<span class="sub">' + esc([r.kota, r.negara].filter(String).join(', ')) + '</span>'; } }, { label: 'Petugas', k: 'petugas' }, { label: 'Aksi', kls: 'aksi', render: function (r) { return '<button class="aksi-pil" data-pd="' + r.id + '">Buka</button>'; } }] });
+          { label: 'Penempatan', render: function (r) { return esc(r.perusahaan_penempatan || '–') + '<span class="sub">' + esc([r.kota, r.negara].filter(String).join(', ') + (r.mulai_ditempatkan ? ([r.kota, r.negara].filter(String).length ? ' · ' : '') + 'Mulai ' + fTgl(r.mulai_ditempatkan, 'pendek') : '')) + '</span>'; } }, { label: 'Petugas', k: 'petugas' }, { label: 'Aksi', kls: 'aksi', render: function (r) { return '<button class="aksi-pil" data-pd="' + r.id + '">Buka</button>'; } }] });
       }
       Berkas.pasang(isi);
       ctx.el.addEventListener('click', function (e) {
@@ -185,7 +185,7 @@ Router.daftar('penempatan', {
         if (e.target.closest('#pp-baru')) formProgramPenempatan({}, ctx);
         if (e.target.closest('#pp-ubah')) formProgramPenempatan(P, ctx);
         if (e.target.closest('#pd-xlsx')) Xlsx.unduh('Penempatan-' + P.nama + '-' + hariIni(), P.nama, ['No', 'Nama', 'Tahap', 'Tanggal Tahap', 'Perusahaan', 'Kota', 'Negara', 'Mulai Ditempatkan', 'Masa Kontrak', 'Petugas'], rows.map(function (r, i) { return [i + 1, r.nama, r.tahap, r.tanggal_tahap, r.perusahaan_penempatan, r.kota, r.negara, r.mulai_ditempatkan, r.masa_kontrak, r.petugas]; }));
-        if (e.target.closest('#pd-tambah') && typeof pilihCalonPenempatan === 'function') { pilihCalonPenempatan(P, rows, ctx); return; }   // v1.4.0: pilih siswa atau tambah orang baru
+        if (e.target.closest('#pd-tambah') && typeof pilihCalonPenempatan === 'function') { pilihCalonPenempatan(P, rows, ctx, d.program, d.baris); return; }   // v1.4.0: pilih siswa atau tambah orang baru
         if (e.target.closest('#pd-tambah')) Q('pendataan.kandidat', { q: '' }).then(function (k) { pilihSiswaDialog(k.map(function (x) { return { id: x.id, nama: x.nama, nik_samar: (x.umur ? x.umur + ' th' : ''), kab_kota: x.kab_kota }; }), function (ids) { return T('pendataan.tambah', { id_program_penempatan: st.prog, ids: ids }).then(function (r) { Toast.sukses(r.jumlah + ' orang ditambahkan.'); ctx.segarkan(); }); }); });
       });
     });
@@ -214,8 +214,22 @@ function lacikPendataan(r, P, ctx) {
   $('#ld-hapus', m.el).onclick = function () { konfirmasi('Hapus dari program penempatan?', esc(r.nama) + ' dikeluarkan dari ' + esc(P.nama) + '.', { bahaya: true, ya: 'Hapus' }).then(function (y) { if (y) T('pendataan.hapus', { id: r.id }).then(function () { m.tutup(); ctx.segarkan(); }, tampilGalat); }); };
 }
 function formProgramPenempatan(p, ctx) {
-  var m = Modal.buka({ judul: p.id ? 'Atur program penempatan' : 'Tambah program penempatan', isi: '<div class="kolom jarak-16"><div class="isian"><label>Nama program</label><input class="inp" id="pp-n" value="' + esc(p.nama || '') + '" placeholder="Contoh: Penempatan Jepang"></div><div class="isian"><label>Jenis</label><select class="inp" id="pp-j">' + ['Jepang', 'WBL', 'Lainnya'].map(function (x) { return '<option' + (p.jenis === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
-    '<div class="isian"><label>Tahapan (satu per baris, berurutan)</label><textarea class="inp" id="pp-t" rows="6">' + esc((p.tahap || ['Pendaftaran selesai', 'Interview', 'Proses visa', 'Berangkat', 'Sudah penempatan']).join('\n')) + '</textarea><span class="bantu">Contoh WBL tanpa proses visa.</span></div></div>', kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pp-ok">Simpan</button>' });
+  var m = Modal.buka({ judul: p.id ? 'Atur program penempatan' : 'Tambah program penempatan', isi: '<div class="kolom jarak-16"><div class="isian"><label>Nama program</label><input class="inp" id="pp-n" value="' + esc(p.nama || '') + '" placeholder="Contoh: Penempatan Jepang"></div><div class="isian"><label>Jenis</label><select class="inp" id="pp-j">' + ['Jepang', 'WBL', 'OJT', 'Lainnya'].map(function (x) { return '<option' + (p.jenis === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
+    '<div class="isian"><label>Tahapan (satu per baris, berurutan)</label><textarea class="inp" id="pp-t" rows="6">' + esc((p.tahap || ['Pendaftaran selesai', 'Interview', 'Proses visa', 'Berangkat', 'Sudah penempatan']).join('\n')) + '</textarea><span class="bantu">Contoh WBL tanpa proses visa.</span></div></div>', kaki: (p.id ? '<button class="btn btn-bahaya" id="pp-hapus" style="margin-right:auto">' + ik('trash-2', 's16') + ' Hapus program</button>' : '') + '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pp-ok">Simpan</button>' });
+  var bh = $('#pp-hapus', m.el);   // v1.4.1: program penempatan bisa dikurangi
+  if (bh) bh.onclick = function () {
+    var hapus = function (yakin) { return T('penempatan.program.hapus', { id: p.id, yakin: !!yakin }); };
+    konfirmasi('Hapus program ' + p.nama + '?', 'Program hilang dari daftar ' + (typeof labelMenuPenempatan === 'function' ? labelMenuPenempatan() : 'Penempatan') + '. Bisa dipulihkan admin bila diperlukan.', { bahaya: true, ya: 'Lanjut hapus' }).then(function (y) {
+      if (!y) return;
+      hapus(false).then(function (r) {
+        if (r && r.dihapus) { m.tutup(); Toast.sukses('Program ' + p.nama + ' dihapus.'); if (ctx.st) ctx.st.prog = null; ctx.segarkan(); return; }
+        if (!r || !r.perlu_yakin) return;
+        konfirmasi('Program masih berisi data', 'Program <b>' + esc(r.nama) + '</b> berisi <b>' + r.anggota + ' orang</b>' + (r.link ? ' dan dipakai <b>' + r.link + ' link pendaftaran aktif</b>' : '') + '. Data orang tetap tersimpan (tidak ikut terhapus), tetapi tidak tampil lagi di papan ini' + (r.link ? ' dan link tersebut tidak bisa dipakai' : '') + '. Tetap hapus program?', { bahaya: true, ya: 'Ya, hapus program' }).then(function (y2) {
+          if (y2) hapus(true).then(function () { m.tutup(); Toast.sukses('Program ' + p.nama + ' dihapus.'); if (ctx.st) ctx.st.prog = null; ctx.segarkan(); }, tampilGalat);
+        });
+      }, tampilGalat);
+    });
+  };
   $('#pp-ok', m.el).onclick = function () { sibuk(this, function () { return T('penempatan.program', { data: { id: p.id, nama: $('#pp-n', m.el).value, jenis: $('#pp-j', m.el).value, daftar_tahap: $('#pp-t', m.el).value.split('\n').map(function (x) { return x.trim(); }).filter(String) } }).then(function () { m.tutup(); ctx.segarkan(); }, tampilGalat); }); };
 }
 

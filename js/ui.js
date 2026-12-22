@@ -206,6 +206,13 @@ function siapkanBerkas(file, jenis) {
           if (p.saran[0] || p.saran[1]) { var cs = (!p.saran[0] || w >= p.saran[0]) && (!p.saran[1] || h >= p.saran[1]), cm = (!p.min[0] || w >= p.min[0]) && (!p.min[1] || h >= p.min[1]); mutu = cs ? 'Bagus' : cm ? 'Cukup' : 'Terlalu kecil'; }
         }
         var data = c.toDataURL(png ? 'image/png' : 'image/jpeg', .82);
+        // v1.4.1: PNG besar (mis. foto tanda tangan) diperkecil bertahap agar tidak ditolak batas ukuran unggah
+        var batasB = (Number(App.set('UKURAN_UNGGAH_MB')) || 5) * 1048576 * .9;
+        for (var coba = 0; png && data.length * .75 > batasB && coba < 3; coba++) {
+          var k2 = document.createElement('canvas'); k2.width = Math.max(1, Math.round(c.width * .7)); k2.height = Math.max(1, Math.round(c.height * .7));
+          k2.getContext('2d').drawImage(c, 0, 0, k2.width, k2.height); c = k2; data = c.toDataURL('image/png');
+        }
+        if (png && data.length * .75 > batasB) { var k3 = document.createElement('canvas'); k3.width = c.width; k3.height = c.height; var g3 = k3.getContext('2d'); g3.fillStyle = '#fff'; g3.fillRect(0, 0, k3.width, k3.height); g3.drawImage(c, 0, 0); data = k3.toDataURL('image/jpeg', .82); }
         ok({ data: data, ukuran: Math.round(data.length * .75), w: w, h: h, mutu: mutu, dipangkas: !!pangkas });
       };
       img.onerror = function () { gagal(new Error('Gambar rusak atau tidak didukung.')); };

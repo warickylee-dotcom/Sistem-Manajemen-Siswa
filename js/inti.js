@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.4.0';
+var VERSI_APP = '1.4.1';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -191,13 +191,25 @@ var VersiData = {
     for (var k in x) { var n = x[k]; if (n && typeof n === 'object') this.catat(n, d + 1); }
   }
 };
+/** v1.4.1: bacaan halaman yang sedang dibuka ikut dikirim bersama aksi simpan, sehingga setelah menyimpan
+ *  halaman langsung tampil dengan data terbaru tanpa panggilan kedua ke server. */
+var SESUDAH_LEWATI = /^(auth\.|batch$|publik\.|notif\.|psikotes\.(jawab|mulai|selesai)|absen\.kirim|ai\.|kirim\.uji|backup\.|arsip\.|sheet\.|cetak\.catat|stempel\.pakai|siswa\.ocrKtp|tdok\.(unduh|buat)|pengaturan\.ekspor|desain\.konversi)/;
+function sesudahOtomatis(action) {
+  try {
+    if (!API.token || SESUDAH_LEWATI.test(action) || !Router.kini || !Router.kini.def || !Router.kini.def.muat || Router.kini.def.publik) return null;
+    var d = Router.kini.def.muat(Router.kini.r.q || {}, Router.kini.r.args || []) || [];
+    d = d.filter(function (x) { return x && BACA[x[0]]; }).slice(0, 6);
+    return d.length ? d.map(function (x) { return [x[0], x[1] || {}]; }) : null;
+  } catch (e) { return null; }
+}
 var API = {
   token: '', putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
     o = o || {};
     if (!CFG.GAS_API_URL) return Promise.reject(new ApiError('SETUP', 'Alamat server belum diisi. Buka js/config.js lalu isi GAS_API_URL dengan URL /exec Apps Script.'));
     var self = this, req = { action: action, token: this.token, payload: payload || {} };
-    if (o.sesudah) req.payload._sesudah = o.sesudah;
+    if (!o.sesudah && !o.diam && !BACA[action]) { var oto = sesudahOtomatis(action); if (oto) o = Object.assign({}, o, { sesudah: oto }); }   // v1.4.1: simpan + segarkan halaman = 1 panggilan
+    if (o.sesudah) req.payload = Object.assign({}, req.payload, { _sesudah: o.sesudah });
     var epAwal = Data.epoch, idVersi = VersiData.idTulis(action, req.payload); if (idVersi && VersiData.v[idVersi]) req.payload = Object.assign({}, req.payload, { _versi: VersiData.v[idVersi] });   // v1.3.0: cegah edit saling timpa
     if (!o.diam) Muat.mulai();
     return this._kirim(req, o, 0).then(function (res) {
@@ -292,7 +304,7 @@ var Data = {
   setelahTulis: function (minta, hasil) {
     this.epoch++; var c = this.c, self = this;
     Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
-    (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
+    (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) { self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; VersiData.catat(r.data, 0); } });
   },
   hapusSemua: function () { this.c = {}; this.inflight = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); } catch (e) { } },
   prefetch: function (daftar, segera) {
