@@ -185,6 +185,7 @@ Router.daftar('penempatan', {
         if (e.target.closest('#pp-baru')) formProgramPenempatan({}, ctx);
         if (e.target.closest('#pp-ubah')) formProgramPenempatan(P, ctx);
         if (e.target.closest('#pd-xlsx')) Xlsx.unduh('Penempatan-' + P.nama + '-' + hariIni(), P.nama, ['No', 'Nama', 'Tahap', 'Tanggal Tahap', 'Perusahaan', 'Kota', 'Negara', 'Mulai Ditempatkan', 'Masa Kontrak', 'Petugas'], rows.map(function (r, i) { return [i + 1, r.nama, r.tahap, r.tanggal_tahap, r.perusahaan_penempatan, r.kota, r.negara, r.mulai_ditempatkan, r.masa_kontrak, r.petugas]; }));
+        if (e.target.closest('#pd-tambah') && typeof pilihCalonPenempatan === 'function') { pilihCalonPenempatan(P, rows, ctx); return; }   // v1.4.0: pilih siswa atau tambah orang baru
         if (e.target.closest('#pd-tambah')) Q('pendataan.kandidat', { q: '' }).then(function (k) { pilihSiswaDialog(k.map(function (x) { return { id: x.id, nama: x.nama, nik_samar: (x.umur ? x.umur + ' th' : ''), kab_kota: x.kab_kota }; }), function (ids) { return T('pendataan.tambah', { id_program_penempatan: st.prog, ids: ids }).then(function (r) { Toast.sukses(r.jumlah + ' orang ditambahkan.'); ctx.segarkan(); }); }); });
       });
     });

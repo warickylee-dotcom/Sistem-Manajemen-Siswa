@@ -405,6 +405,7 @@ var Cetak = {
    * Dengan ttd: pilih penanda tangan & stempel (hanya peran berizin). Stempel bisa digeser; posisinya disimpan per jenis dokumen.
    */
   buka: function (o) {
+    if (!o.ttd) o.ttd = { dok: 'umum', awal: '', stempel: false, lepas: true };   // v1.4.0: setiap dokumen bisa diberi tanda tangan & stempel
     var st = Object.assign({ kertas: 'A4', orientasi: 'portrait', margin: 'Narrow' }, o.opsi || {});
     var bisaTtd = !!(o.ttd && (Sesi.boleh('cetak.stempel') || (Sesi.boot && Sesi.boot.me.id_berkas_ttd))), daftarTtd = [], bolehStempel = Sesi.boleh('cetak.stempel');
     st.idTtd = o.ttd && o.ttd.awal ? o.ttd.awal : ''; st.stempel = !!(o.ttd && o.ttd.stempel); st.ttd = null; st.bisaTtd = bisaTtd; st.ttdSiap = false; st.bolehStempel = bolehStempel;
@@ -418,6 +419,7 @@ var Cetak = {
       (o.pdf ? '<button class="btn btn-garis kecil" data-x="pdf" title="PDF dengan penanda (bookmark) per bagian">' + ik('download') + ' Unduh PDF</button>' + (o.pdf.zip ? '<button class="btn btn-garis kecil" data-x="zip" title="Satu PDF untuk setiap orang, dikemas dalam ZIP">' + ik('folder-down') + ' ZIP per orang</button>' : '') : '') +
       '<button class="btn btn-emas kecil" data-x="cetak">' + ik('printer') + ' Cetak / PDF</button><span class="redup kecil" data-info></span></div>' +
       (bisaTtd ? '<div class="pita-info kecil" data-tip-stempel hidden style="margin:8px 16px 0">' + ik('move', 's16') + '<span>Geser stempel di pratinjau agar pas menimpa tanda tangan. Posisinya disimpan untuk dokumen jenis ini.</span></div>' : '') +
+      (bisaTtd ? '<div class="pita-info kecil pita-izin" data-izin-stempel hidden style="margin:8px 16px 0"></div>' : '') +
       '<div class="cetak-area"></div>';
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
     var ukuran = function () { var k = KERTAS[st.kertas], w = st.orientasi === 'landscape' ? k[1] : k[0], h = st.orientasi === 'landscape' ? k[0] : k[1]; return { w: w, h: h, m: MARGIN[st.margin] }; };
@@ -441,7 +443,7 @@ var Cetak = {
       var aktif = bisaTtd && bolehStempel && st.stempel && st.ttd && st.stempelBerkas;
       if (tip) tip.hidden = !aktif; if (uk) uk.hidden = !aktif;
       if (!aktif) return;
-      var lembar = $$('.lembar', el).filter(function (lb) { return !lb.querySelector('[data-tanpa-stempel]'); });
+      var lembar = $$('.lembar', el).filter(function (lb) { return !lb.querySelector('[data-tanpa-stempel]') && (!o.ttd.lepas || lb.querySelector('[data-titik-stempel]')); });
       st.berjangkar = lembar.some(function (lb) { return !!lb.querySelector('[data-titik-stempel]'); });
       var p = posisi(); if (uk) $('input', uk).value = p.w;
       lembar.forEach(function (lb) {
@@ -458,6 +460,12 @@ var Cetak = {
       st.ttd = bisaTtd ? daftarTtd.filter(function (t) { return t.id === st.idTtd; })[0] || null : null;
       st.stempelBerkas = st.ttd ? (st.ttd.id_berkas_stempel || (bolehStempel ? (daftarTtd.filter(function (t) { return t.id_berkas_stempel; })[0] || {}).id_berkas_stempel || '' : '')) : '';
       if (st.ttd && bolehStempel && st.idStempel) st.stempelBerkas = st.idStempel;   // v1.3.0: stempel dipilih dari menu Stempel
+      /* v1.4.0: stempel & tanda tangan pejabat perlu persetujuan per dokumen (kecuali penyetuju / persetujuan dimatikan) */
+      st.butuhIzin = !!(st.ttd && (st.ttd.milik !== 'saya' || (bolehStempel && st.stempel && st.stempelBerkas)));
+      if (st.butuhIzin && !st.izin) { st.ditahan = true; cekIzin(); } else st.ditahan = !!(st.butuhIzin && st.izin && st.izin.perlu && st.izin.status !== 'Disetujui');
+      tulisIzin();
+      if (st.ditahan) { st.ttdTertahan = st.ttd; st.ttd = null; st.stempelBerkas = ''; }
+      Cetak.stAktif = st;
       var kt = KERTAS[st.kertas], dimensi = function (or) { return or === 'landscape' ? { w: kt[1], h: kt[0] } : { w: kt[0], h: kt[1] }; };
       st.ukuranIsi = function (or) { var d = dimensi(or || st.orientasi); return { lebarIsi: d.w - 2 * m, tinggiIsi: d.h - 2 * m }; };
       var hal = o.halaman(st).map(function (x) { return typeof x === 'string' ? { isi: x } : x; }), gaya = document.getElementById('gaya-cetak') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gaya-cetak' }));
@@ -465,41 +473,94 @@ var Cetak = {
       var campur = hal.some(function (x) { return x.orientasi && x.orientasi !== st.orientasi; }), dp = dimensi('portrait'), dl = dimensi('landscape');
       gaya.textContent = '@media print{@page{size:' + w + 'mm ' + h + 'mm;margin:0}' + (campur ? '@page cp-portrait{size:' + dp.w + 'mm ' + dp.h + 'mm;margin:0}@page cp-landscape{size:' + dl.w + 'mm ' + dl.h + 'mm;margin:0}.lembar[data-or=portrait]{page:cp-portrait}.lembar[data-or=landscape]{page:cp-landscape}' : '') + '}';
       st.campur = campur;
-      $('.cetak-area', el).innerHTML = hal.map(function (x, i) { var or = x.orientasi || st.orientasi, d = dimensi(or); return '<div class="lembar" data-or="' + or + '" data-h="' + d.h + '" style="width:' + d.w + 'mm;height:' + d.h + 'mm;padding:' + m + 'mm"><div class="lembar-isi">' + x.isi + '</div>' + (o.tanpaKaki ? '' : '<div class="kaki-cetak" style="padding:0 ' + m + 'mm">' + kakiCetak(i + 1, hal.length) + '</div>') + '</div>'; }).join('');
+      $('.cetak-area', el).innerHTML = hal.map(function (x, i) { var or = x.orientasi || st.orientasi, d = dimensi(or); return '<div class="lembar" data-or="' + or + '" data-h="' + d.h + '" style="width:' + d.w + 'mm;height:' + d.h + 'mm;padding:' + m + 'mm;--mlb:' + m + 'mm"><div class="lembar-isi">' + x.isi + '</div>' + (o.tanpaKaki ? '' : '<div class="kaki-cetak" style="padding:0 ' + m + 'mm">' + kakiCetak(i + 1, hal.length) + '</div>') + '</div>'; }).join('');
       $('[data-info]', el).textContent = hal.length + ' halaman' + (campur ? ' · portrait & landscape' : '');
       Berkas.pasang(el);
       if (!o.tanpaPas) { pasLembar(el, h, m); $$('.lembar img', el).forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { pasLembar(el, h, m); geserTitik(); }, { once: true }); }); }
+      pasangTtdLepas();
       pasangStempel();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(geserTitik);
+      if (o.setelahGambar) try { o.setelahGambar(el, st); } catch (er) { console.error(er); }   // v1.4.0: mis. pilihan kolom
+    };
+    /* v1.4.0: izin stempel per dokumen */
+    var cekIzin = function () {
+      if (st.memeriksaIzin) return; st.memeriksaIzin = true;
+      Q('stempel.izin', { judul: o.judul, dok: o.ttd.dok }, { ttl: 0, paksa: true }).then(function (r) { st.izin = r || { perlu: false }; st.memeriksaIzin = false; gambar(); }, function () { st.izin = { perlu: false, galat: true }; st.memeriksaIzin = false; gambar(); });
+    };
+    var tulisIzin = function () {
+      var p = $('[data-izin-stempel]', el); if (!p) return;
+      var iz = st.izin, tampil = st.butuhIzin && iz && iz.perlu && iz.status !== 'Disetujui';
+      p.hidden = !(tampil || (st.butuhIzin && !iz));
+      if (st.butuhIzin && !iz) { p.innerHTML = ik('loader', 's16') + '<span>Memeriksa izin stempel & tanda tangan…</span>'; return; }
+      if (!tampil) return;
+      var teks = iz.status === 'Menunggu' ? 'Permintaan memakai stempel/tanda tangan di dokumen ini sudah dikirim dan <b>menunggu persetujuan</b>. Anda akan mendapat notifikasi saat disetujui.'
+        : iz.status === 'Ditolak' ? 'Permintaan sebelumnya <b>ditolak</b>' + (iz.catatan ? ': ' + esc(iz.catatan) : '') + '. Anda bisa meminta lagi.'
+          : iz.status === 'Kedaluwarsa' ? 'Persetujuan untuk dokumen ini sudah lewat masa berlaku. Minta persetujuan baru.'
+            : 'Stempel dan tanda tangan pejabat baru bisa dipakai setelah <b>disetujui</b> untuk dokumen ini. Setiap pemakaian dicatat di arsip.';
+      p.innerHTML = ik('shield-check', 's16') + '<span class="tumbuh">' + teks + '</span>' + (iz.status === 'Menunggu' ? '<button class="btn btn-garis kecil" data-x="izin-cek">Periksa lagi</button>' : '<button class="btn btn-emas kecil" data-x="izin-minta">Minta persetujuan</button>');
+    };
+    var mintaIzin = function () {
+      var t = st.ttdTertahan, jenis = t && t.milik !== 'saya' && st.stempel && bolehStempel ? 'Stempel + tanda tangan' : t && t.milik !== 'saya' ? 'Tanda tangan pejabat' : 'Stempel';
+      var m = Modal.buka({ judul: 'Minta persetujuan ' + jenis.toLowerCase(), isi: '<p class="kecil">Dokumen: <b>' + esc(o.judul) + '</b></p><div class="isian mt16"><label>Alasan / keperluan</label><textarea class="inp" id="iz-alasan" rows="2" placeholder="Contoh: laporan ke dinas tenaga kerja"></textarea></div><p class="redup kecil mt8">Penyetuju (Super Admin atau yang diberi izin) mendapat notifikasi. Setelah disetujui, buka lagi dokumen ini lalu cetak.</p>',
+        kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="iz-kirim">' + ik('send', 's16') + ' Kirim permintaan</button>' });
+      $('#iz-kirim', m.el).onclick = function () { sibuk(this, function () { return T('stempel.minta', { judul: o.judul, dok: o.ttd.dok, jenis: jenis, alasan: $('#iz-alasan', m.el).value }).then(function () { m.tutup(); st.izin = Object.assign({}, st.izin, { status: 'Menunggu' }); Toast.sukses('Permintaan terkirim ke penyetuju.'); gambar(); }, tampilGalat); }); };
+    };
+    var catatPakai = function (cara) {
+      var t = st.ttd; if (!t) return;
+      var pakaiStempel = !!(bolehStempel && st.stempel && st.stempelBerkas), pakaiTtd = !!t.id_berkas_ttd;
+      if (!pakaiStempel && !pakaiTtd) return;
+      T('stempel.pakai', { id_ttd: t.id, judul: o.judul, dok: o.ttd.dok, ttd: pakaiTtd, stempel: pakaiStempel, cara: cara, halaman: $$('.cetak-area .lembar', el).length }, { diam: true }).catch(function () { });
+    };
+    /* v1.4.0: dokumen tanpa blok tanda tangan → blok tanda tangan lepas di halaman terakhir, bisa digeser */
+    var kunciLepas = 'smsp_ttdlap_' + (o.ttd.dok || 'umum');
+    var posLepas = function () { var u = ukuran(), p = null; try { p = JSON.parse(localStorage.getItem(kunciLepas) || 'null'); } catch (e) { } return p || { x: u.w - u.m - 72, y: u.h - u.m - 58 }; };
+    var pasangTtdLepas = function () {
+      $$('.ttd-lap', el).forEach(function (x) { x.remove(); });
+      if (!o.ttd.lepas || !st.ttd || $('.cetak-area [data-titik-stempel]', el)) return;
+      var semua = $$('.cetak-area .lembar', el), lb = semua[semua.length - 1]; if (!lb) return;
+      var n = App.sekarang(), t = st.ttd, p = posLepas(), d = document.createElement('div');
+      d.className = 'ttd-lap'; d.style.left = p.x + 'mm'; d.style.top = p.y + 'mm'; d.title = 'Geser untuk memindahkan';
+      d.innerHTML = '<div>' + esc(typeof kotaSurat === 'function' ? kotaSurat() : '') + ', ' + fTgl(n.ymd) + '</div><div>' + esc(App.set('NAMA_PERUSAHAAN')) + '</div><div data-titik-stempel class="ttd-lap-gbr">' + (t.id_berkas_ttd ? '<img alt="" data-berkas="' + esc(t.id_berkas_ttd) + '">' : '') + '</div><b><u>' + esc(t.nama || '') + '</u></b><div>' + esc(t.jabatan || '') + '</div>';
+      lb.appendChild(d); Berkas.pasang(lb);
     };
     /* Geser stempel: posisi dalam mm dari sudut kiri atas kertas, sama untuk semua halaman */
     var seret = null;
     el.addEventListener('pointerdown', function (e) {
+      var tl = e.target.closest('.ttd-lap');
+      if (tl && !e.target.closest('.stempel-lap')) {   // v1.4.0: geser blok tanda tangan lepas
+        e.preventDefault(); var lb0 = tl.closest('.lembar'), sk = lb0.getBoundingClientRect().height / (Number(lb0.getAttribute('data-h')) || ukuran().h), p0 = posLepas();
+        seret = { ttd: tl, skala: sk, x0: e.clientX, y0: e.clientY, p: p0 }; tl.setPointerCapture(e.pointerId); tl.classList.add('diseret'); return;
+      }
       var im = e.target.closest('.stempel-lap'); if (!im) return; e.preventDefault();
       var lb = im.closest('.lembar'), skala = lb.getBoundingClientRect().height / (Number(lb.getAttribute('data-h')) || ukuran().h);
       seret = { im: im, skala: skala, x0: e.clientX, y0: e.clientY, p: posisi() }; im.setPointerCapture(e.pointerId); im.classList.add('diseret');
     });
     el.addEventListener('pointermove', function (e) {
+      if (seret && seret.ttd) { var uu = ukuran(), nx = Math.max(0, Math.min(uu.w - 40, seret.p.x + (e.clientX - seret.x0) / seret.skala)), ny = Math.max(0, Math.min(uu.h - 20, seret.p.y + (e.clientY - seret.y0) / seret.skala)); seret.baru = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 }; seret.ttd.style.left = seret.baru.x + 'mm'; seret.ttd.style.top = seret.baru.y + 'mm'; geserTitik(); return; }
       if (!seret) return; var u = ukuran();
       var a = seret.im._titik || { x: 0, y: 0 }, x = a.x + seret.p.x + (e.clientX - seret.x0) / seret.skala, y = a.y + seret.p.y + (e.clientY - seret.y0) / seret.skala;
       x = Math.max(0, Math.min(u.w - seret.p.w, x)) - a.x; y = Math.max(0, Math.min(u.h - seret.p.w, y)) - a.y;     // tetap di dalam kertas
       st.posStempel = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, w: seret.p.w };
       $$('.stempel-lap', el).forEach(function (s) { letakkan(s, st.posStempel); });
     });
-    el.addEventListener('pointerup', function () { if (!seret) return; seret.im.classList.remove('diseret'); seret = null; if (st.posStempel) simpanPosisi(); });
+    el.addEventListener('pointerup', function () {
+      if (seret && seret.ttd) { seret.ttd.classList.remove('diseret'); if (seret.baru) try { localStorage.setItem(kunciLepas, JSON.stringify(seret.baru)); } catch (e) { } seret = null; return; }
+      if (!seret) return; seret.im.classList.remove('diseret'); seret = null; if (st.posStempel) simpanPosisi(); });
     el.addEventListener('input', function (e) { if (e.target.getAttribute('data-o') === 'stempelW') { var p = posisi(); st.posStempel = { x: p.x, y: p.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (s) { s.style.width = e.target.value + 'mm'; }); simpanPosisi(); } });
     el.addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-o'); if (k === 'stempelW') return;
-      if (k === 'stempel') { st.stempel = e.target.checked; pasangStempel(); return; }
+      if (k === 'stempel') { st.stempel = e.target.checked; gambar(); return; }   // v1.4.0: gambar ulang agar izin stempel ikut diperiksa
       if (k === 'idStempel') { st.idStempel = e.target.value; gambar(); return; }
       if (k) { st[k] = e.target.value; gambar(); } else if (o.ubah) { o.ubah(e, st); gambar(); }
     });
     el.addEventListener('click', function (e) {
       var x = e.target.closest('[data-x]'); if (!x) return; var a = x.getAttribute('data-x');
-      if (a === 'tutup') { el.remove(); document.body.style.overflow = ''; }
-      if ((a === 'pdf' || a === 'zip') && typeof unduhPdfCetak === 'function') unduhPdfCetak(el, o, a, x);   // v1.3.0
+      if (a === 'tutup') { el.remove(); document.body.style.overflow = ''; Cetak.stAktif = null; }
+      if (a === 'izin-minta') mintaIzin();
+      if (a === 'izin-cek') { st.izin = null; gambar(); }
+      if ((a === 'pdf' || a === 'zip') && typeof unduhPdfCetak === 'function') { catatPakai(a); unduhPdfCetak(el, o, a, x); }   // v1.3.0 (+ arsip stempel v1.4.0)
       if (a === 'cetak') {
-        if (st.ttd && (st.ttd.id_berkas_ttd || (st.stempel && st.stempelBerkas))) T('cetak.catat', { id_ttd: st.ttd.id, judul: o.judul, ttd: !!st.ttd.id_berkas_ttd, stempel: !!(bolehStempel && st.stempel && st.stempelBerkas) }, { diam: true }).catch(function () { });
+        catatPakai('cetak');   // v1.4.0: arsip pemakaian stempel & tanda tangan
         if (o.saatCetak) try { o.saatCetak(st); } catch (er) { }
         document.body.classList.add('mencetak'); setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove('mencetak'); }, 500); }, 300);
       }
@@ -534,7 +595,9 @@ function kakiCetak(i, n) {
 var KOP_BAWAAN = { tata: 'kiri', kiri: ['LOGO'], kanan: [], tengah: [], alamat: 'samping', tinggi: 22, garis: 'ganda' };
 function kopAtur(jenis) { var a = {}; try { a = JSON.parse(App.set('KOP_ATUR') || '{}') || {}; } catch (e) { } return Object.assign({}, KOP_BAWAAN, a.bawaan || {}, (jenis && a[jenis]) || {}); }
 function kopSurat(sub, jenis, opsi) {
-  opsi = opsi || {}; var a = opsi.atur || kopAtur(jenis), tinggi = Math.max(10, Math.min(35, Number(a.tinggi) || 22));
+  opsi = opsi || {};
+  if (!opsi.atur && typeof kopGambarHtml === 'function') { var kg = kopGambarHtml(sub, jenis, opsi); if (kg) return kg; }   // v1.4.0: kop dari gambar (per instansi pemilik / jenis dokumen)
+  var a = opsi.atur || kopAtur(jenis), tinggi = Math.max(10, Math.min(35, Number(a.tinggi) || 22));
   /* v1.3.0: set logo program menggantikan daftar logo (tata letak, alamat & garis tetap dari Kop surat) */
   var set = opsi.set && opsi.set.logo && opsi.set.logo.length ? opsi.set : null, skala = {};
   if (set) {

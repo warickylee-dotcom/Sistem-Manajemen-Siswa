@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.3.0';
+var VERSI_APP = '1.4.0';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala

@@ -269,7 +269,7 @@ Router.daftar('ekspor', {
         var t = tabelKeluar(), rows = t.rows; if (!t.jumlah) { Toast.galat('Tidak ada data untuk diekspor.'); return; }
         var nama = namaBerkas(rows), sub = subJudul(rows), lanskap = t.kolom.length > 7;
         T('ekspor.catat', { jenis: jenis, judul: st.judul, jumlah: t.jumlah, nik_penuh: st.nik }, { diam: true }).catch(function () { });
-        if (jenis === 'xlsx') { Xlsx.unduh(nama, st.judul, t.kolom, t.baris, { atas: [st.judul].concat(sub ? [sub] : []) }); return; }
+        if (jenis === 'xlsx') { Xlsx.unduh(nama, st.judul, t.kolom, t.baris, { langsung: true, atas: [st.judul].concat(sub ? [sub] : []) }); return; }
         if (jenis === 'docx') {
           var isi = Docx.p(App.set('NAMA_PERUSAHAAN'), { b: true, pt: 12, rata: 'center', spasiSetelah: 0 }) + Docx.p([App.set('ALAMAT'), App.set('TELEPON')].filter(String).join(' · '), { pt: 9, rata: 'center', garisBawah: true, spasiSetelah: 200 }) +
             Docx.p(st.judul, { b: true, pt: 13, rata: 'center', spasiSetelah: 40 }) + (sub ? Docx.p(sub, { pt: 9.5, rata: 'center', spasiSetelah: 160 }) : '') + Docx.tabel(t.kolom, t.baris.map(function (r) { return r.map(function (v) { return v == null ? '' : String(v); }); }), { pt: lanskap ? 8.5 : 9.5 }) +
@@ -778,7 +778,7 @@ function nilaiPengaturanV13(tab, form, nilai) {
 }
 /** Rute → topik panduan (tombol ? di bilah atas) */
 function topikPanduan(id) {
-  var peta = { dashboard: 'mulai', beranda: 'mulai', 'siswa-form': 'siswa', 'siswa-impor': 'siswa', profil: 'siswa', 'profil-saya': 'profil', 'tagihan-saya': 'tagihan-diri', 'tagihan-baru': 'tagihan', 'sertifikat-desain': 'sertifikat', 'sertifikat-unit': 'unit', surat: 'sertifikat', master: 'master', 'pelatihan-saya': 'profil', absen: 'absen', ekspor: 'ekspor', template: 'template', psikotes: 'psikotes', 'psikotes-saya': 'psikotes', instruktur: 'instruktur', audit: 'pengaturan' };
+  var peta = { persetujuan: 'stempel-setuju', tes: 'psikotes-link', dashboard: 'mulai', beranda: 'mulai', 'siswa-form': 'siswa', 'siswa-impor': 'siswa', profil: 'siswa', 'profil-saya': 'profil', 'tagihan-saya': 'tagihan-diri', 'tagihan-baru': 'tagihan', 'sertifikat-desain': 'sertifikat', 'sertifikat-unit': 'unit', surat: 'sertifikat', master: 'master', 'pelatihan-saya': 'profil', absen: 'absen', ekspor: 'ekspor', template: 'template', psikotes: 'psikotes', 'psikotes-saya': 'psikotes', instruktur: 'instruktur', audit: 'pengaturan' };
   return peta[id] || id;
 }
 
@@ -789,6 +789,7 @@ function dataV13(d, sa, v) {
   if (bk && pu) h += kotak('history', 'Pulihkan dari backup', '<p class="redup kecil mt8">Menambahkan kembali baris yang hilang dari salinan backup. Data yang ada tidak ditimpa; backup baru dibuat dulu sebelum memulihkan.</p><button class="btn btn-garis kecil mt8" data-data="v13-pulih">Pilih backup…</button>');
   if (bk) h += kotak('archive', 'Arsip data lama', '<p class="redup kecil mt8">Pindahkan log & absensi lama ke spreadsheet arsip agar aplikasi tetap cepat (disarankan bila lebih dari ' + esc(App.set('ARSIP_BATAS_BARIS') || 1000) + ' baris). Arsip bisa dikembalikan.</p><button class="btn btn-garis kecil mt8" data-data="v13-arsip">Kelola arsip</button>');
   if (bk) h += kotak('wrench', 'Perbaikan otomatis', '<p class="redup kecil mt8">Rapikan nomor HP, spasi berlebih di nama, dan pendaftaran yang kehilangan siswa/program. Selalu ada pratinjau dan backup sebelum diperbaiki.</p><div class="baris bungkus mt8" style="gap:6px"><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="hp">Nomor HP</button><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="spasi">Spasi nama</button><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="relasi">Relasi putus</button></div>');
+  if (bk) h += kotak('table-2', 'Rapikan Google Sheet', '<p class="redup kecil mt8">Ubah setiap tab Google Sheet menjadi tabel rapi: kepala tabel terkunci, baris selang-seling, <b>menu filter (dropdown) di setiap kolom</b> untuk mencari & menyaring, dan pilihan dropdown untuk kolom seperti jenis kelamin. Baris baru otomatis ikut masuk tabel. Isi data tidak diubah.</p><button class="btn btn-garis kecil mt8" data-data="v14-rapikan">' + ik('table-2', 's14') + ' Rapikan sekarang</button>');   // v1.4.0
   if (pu) h += kotak('file-cog', 'Ekspor / impor pengaturan', '<p class="redup kecil mt8">Bawa pengaturan, master data, template pesan, peran, bank soal psikotes, dan format export ke instalasi lain. Kunci rahasia, logo, dan alamat aplikasi tidak ikut.</p><label class="cek kecil mt8"><input type="checkbox" id="v13-identitas"> Sertakan identitas perusahaan</label><div class="baris bungkus mt8" style="gap:6px"><button class="btn btn-garis kecil" data-data="v13-ekspor">' + ik('download', 's14') + ' Unduh pengaturan</button>' + (Sesi.boleh('role.kelola') ? '<button class="btn btn-garis kecil" data-data="v13-impor">' + ik('upload', 's14') + ' Impor dari berkas</button>' : '') + '</div>');
   return h ? '<h4 class="mt24 mb8">Pemeliharaan</h4><div class="grid g2">' + h + '</div>' : '';
 }

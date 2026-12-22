@@ -159,6 +159,7 @@ function formAkunSaya() {
     '<div class="kolom jarak-16"><div class="isian"><label>Email</label><input class="inp" id="ak-email" type="email" value="' + esc(me.email || '') + '"><span class="bantu">Dipakai untuk kode OTP dan reset password.</span></div>' +
     '<div class="isian"><label>Foto profil</label>' + kotakUnggah('ak-foto', 'Pas foto CV', 'image/*') + '</div>' +
     (staf ? '<hr style="border:0;border-top:1px solid var(--c-garis);width:100%"><div><b>Tanda tangan saya</b><p class="redup kecil" style="margin:4px 0 0">Dipakai saat Anda memilih <b>Tanda tangan saya</b> ketika mencetak surat, invoice, atau kwitansi. Hanya Anda yang bisa memakainya, dan setiap pemakaian tercatat.</p></div>' +
+      (typeof statusTtdHtml === 'function' ? statusTtdHtml(me) : '') +
       '<div class="isian"><label for="ak-jabatan">Jabatan (tertulis di bawah tanda tangan)</label><input class="inp" id="ak-jabatan" data-kapital value="' + esc(me.jabatan || '') + '" placeholder="Contoh: Kepala Bagian Pelatihan"></div>' +
       '<div class="grid g2" style="gap:12px;align-items:center">' + kotakUnggah('ak-ttd', 'Tanda tangan', 'image/png,image/jpeg', 'Unggah tanda tangan (PNG transparan)') +
       '<div class="kotak-ttd" id="ak-ttd-lihat">' + (me.id_berkas_ttd ? '<img alt="Tanda tangan saat ini" data-berkas="' + esc(me.id_berkas_ttd) + '" style="max-height:70px;max-width:100%"><button class="btn btn-hantu kecil" id="ak-ttd-hapus">' + ik('trash-2', 's14') + ' Hapus tanda tangan</button>' : '<span class="redup kecil">Belum ada tanda tangan.</span>') + '</div></div>' : '') + '</div>',
@@ -169,7 +170,7 @@ function formAkunSaya() {
   $('#ak-simpan', m.el).onclick = function () {
     var p = { email: $('#ak-email', m.el).value.trim() }, f = nilaiUnggah(m.el, 'ak-foto'); if (f) p.foto = f;
     if (staf) { p.jabatan = $('#ak-jabatan', m.el).value.trim(); var t = nilaiUnggah(m.el, 'ak-ttd'); if (t) p.ttd = t; else if (hapusTtd) p.hapus_ttd = true; }
-    sibuk(this, function () { return T('akun.ubah', p).then(function () { m.tutup(); Toast.sukses('Akun diperbarui.'); return Sesi.muatBoot().then(function () { Shell.tata = null; Router.tampilkan(); }); }, tampilGalat); });
+    sibuk(this, function () { return T('akun.ubah', p).then(function (h) { m.tutup(); Toast.sukses(h && h.ttd_status === 'Menunggu' ? 'Akun diperbarui. Tanda tangan baru dikirim untuk disetujui — Anda akan mendapat notifikasi.' : 'Akun diperbarui.'); return Sesi.muatBoot().then(function () { Shell.tata = null; Router.tampilkan(); }); }, tampilGalat); });
   };
 }
 
@@ -620,7 +621,8 @@ Router.daftar('psikotes-saya', {
     });
   }
 });
-function lembarTesPsi(s, selesai) {
+function lembarTesPsi(s, selesai, mode) {
+  mode = mode || {};   // v1.4.0: { token } = dikerjakan lewat link pribadi tanpa akun
   var jaw = Object.assign({}, s.jawaban), i = Math.min(s.posisi || 0, s.soal.length - 1), sisa = s.sisa_dtk, kotor = {}, akhirKirim = Date.now(), tutup = false;
   var el = document.createElement('div'); el.className = 'tes-layar'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Lembar tes');
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
@@ -629,12 +631,12 @@ function lembarTesPsi(s, selesai) {
   var kirim = function (paksa) {
     if (!Object.keys(kotor).length && !paksa) return Promise.resolve();
     var isi = Object.assign({}, kotor); kotor = {}; akhirKirim = Date.now();
-    return T('psikotes.jawab', { id: s.id, jawaban: isi, posisi: i }, { diam: true }).then(function (r) { if (r && r.waktu_habis) akhiri(true); else if (r && r.sisa_dtk !== undefined) sisa = Math.min(sisa, r.sisa_dtk); }, function () { Object.assign(kotor, isi); });
+    return T(mode.token ? 'publik.tes.jawab' : 'psikotes.jawab', mode.token ? { token: mode.token, jawaban: isi, posisi: i } : { id: s.id, jawaban: isi, posisi: i }, { diam: true }).then(function (r) { if (r && r.waktu_habis) akhiri(true); else if (r && r.sisa_dtk !== undefined) sisa = Math.min(sisa, r.sisa_dtk); }, function () { Object.assign(kotor, isi); });
   };
   var akhiri = function (waktuHabis) {
     if (tutup) return; tutup = true; clearInterval(jam);
     el.innerHTML = '<div class="tes-tengah"><div class="sk" style="width:64px;height:64px;border-radius:50%"></div><p>Menyimpan jawaban…</p></div>';
-    T('psikotes.selesai', { id: s.id, jawaban: jaw }, { batasMs: 60000 }).then(function (r) {
+    T(mode.token ? 'publik.tes.selesai' : 'psikotes.selesai', mode.token ? { token: mode.token, jawaban: jaw } : { id: s.id, jawaban: jaw }, { batasMs: 60000 }).then(function (r) {
       el.innerHTML = '<div class="tes-tengah"><span class="ubin-ikon hijau" style="width:64px;height:64px">' + ik('circle-check', 's32') + '</span><h2>' + (waktuHabis ? 'Waktu habis — jawaban tersimpan' : 'Tes selesai') + '</h2>' +
         (r.ringkas && r.ringkas.kode ? '<p>Minat kerja Anda: <b class="mono" style="font-size:20px">' + esc(r.ringkas.kode) + '</b></p>' : '<p class="redup">Terima kasih. Hasil akan disampaikan oleh admin.</p>') + '<button class="btn btn-emas" data-x="tutup">Kembali</button></div>';
     }, function (er) { tutup = false; Toast.galat(er.message); gambar(); });

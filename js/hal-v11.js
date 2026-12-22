@@ -93,7 +93,7 @@ function barisImpor(baris, peta, angka, bi, nomor) {
   return { data: o, galat: galat };
 }
 function templateImpor() {
-  Xlsx.unduh('Template-Impor-' + istilah('SISWA'), 'Peserta', KOLOM_IMPOR_UI.map(function (d) { return d[1]; }), [KOLOM_IMPOR_UI.map(function (d) { return d[2]; })], { teks: true });
+  Xlsx.unduh('Template-Impor-' + istilah('SISWA'), 'Peserta', KOLOM_IMPOR_UI.map(function (d) { return d[1]; }), [KOLOM_IMPOR_UI.map(function (d) { return d[2]; })], { langsung: true, teks: true });
   Toast.info('Template terunduh. Hapus baris contoh, lalu isi satu peserta per baris.');
 }
 
@@ -185,7 +185,7 @@ Router.daftar('siswa-impor', {
         if (e.target.closest('#imp-jalan')) { jalankan(e.target.closest('#imp-jalan')); return; }
         if (e.target.closest('#imp-unduh-salah')) {
           var buruk = berkas.baris.map(function (r, i) { return { r: r, m: berkas.mentah[i] }; }).filter(function (x) { return x.r.status === 'salah' || x.r.status === 'ganda'; });
-          Xlsx.unduh('Baris-bermasalah-' + berkas.nama.replace(/\.\w+$/, ''), 'Perbaiki', berkas.kolom.concat(['Alasan ditolak']), buruk.map(function (x) { return berkas.kolom.map(function (k, i) { return x.m[i] == null ? '' : String(x.m[i]); }).concat([x.r.pesan]); }), { teks: true });
+          Xlsx.unduh('Baris-bermasalah-' + berkas.nama.replace(/\.\w+$/, ''), 'Perbaiki', berkas.kolom.concat(['Alasan ditolak']), buruk.map(function (x) { return berkas.kolom.map(function (k, i) { return x.m[i] == null ? '' : String(x.m[i]); }).concat([x.r.pesan]); }), { langsung: true, teks: true });
         }
       });
     });

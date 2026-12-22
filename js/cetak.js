@@ -6,7 +6,7 @@
 'use strict';
 function urlVerifikasi(kode) { var base = App.set('APP_URL') || (location.origin + location.pathname); return base.replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/#/verifikasi/' + kode; }
 function logoPemilik(p) { return p ? (p.pemilik_data && p.pemilik_data.id_logo) || p.id_logo_pemilik || '' : ''; }
-function kopPelatihan(p) { return kopSurat('', 'pelatihan', { pemilik: logoPemilik(p), set: p && p.set_logo }); }
+function kopPelatihan(p) { return kopSurat('', 'pelatihan', { pemilik: logoPemilik(p), set: p && p.set_logo, kopPemilik: p ? (p.pemilik_data && p.pemilik_data.id_kop) || p.id_kop_pemilik || '' : '' }); }   // v1.4.0: kop gambar instansi pemilik
 function judulDok(j, sub) { return '<div style="text-align:center;margin:4pt 0 10pt"><b style="font-size:13pt;letter-spacing:.5pt">' + esc(j) + '</b>' + (sub ? '<div style="font-size:9.5pt;margin-top:2pt">' + sub + '</div>' : '') + '</div>'; }
 function infoProgram(p) {
   return '<table style="width:auto;margin-bottom:8pt;border:0"><tbody>' + [['Program', p.nama], ['Kejuruan', p.kejuruan], ['Tanggal', fTgl(p.mulai) + ' s.d. ' + fTgl(p.selesai)], ['Jam Pelatihan', (p.jp || '–') + ' JP · ' + (p.jumlah_hari || (p.hari_list || []).length) + ' hari'], ['Lokasi', p.lokasi]].map(function (r) { return '<tr><td style="border:0;padding:1pt 6pt 1pt 0">' + r[0] + '</td><td style="border:0;padding:1pt 4pt">:</td><td style="border:0;padding:1pt 0"><b>' + esc(r[1] || '–') + '</b></td></tr>'; }).join('') + '</tbody></table>';
@@ -25,7 +25,9 @@ function halamanNominatif(p, peserta, o) {
 }
 function kotaSurat() { return App.set('KOTA_SURAT') || String(App.set('ALAMAT') || '').split(',').pop().replace(/^\s*(kec(amatan)?\.?|kel(urahan)?\.?|kota|kab(upaten)?\.?)\s+/i, '').trim(); }
 function blokTtd(p, kiri) {
-  var n = App.sekarang();
+  var n = App.sekarang(), stc = typeof Cetak !== 'undefined' ? Cetak.stAktif : null;
+  /* v1.4.0: bila penanda tangan dipilih di layar cetak, blok ini memakai nama, jabatan, gambar tanda tangan & titik stempel */
+  if (stc && stc.ttd) return '<div style="display:flex;justify-content:' + (kiri ? 'space-between' : 'flex-end') + ';margin-top:16pt;font-size:10pt">' + (kiri || '') + blokTandaTangan(stc, { atas: esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')), ukuran: '10pt' }) + '</div>';
   return '<div style="display:flex;justify-content:' + (kiri ? 'space-between' : 'flex-end') + ';margin-top:16pt;font-size:10pt">' + (kiri || '') + '<div style="text-align:center;min-width:6cm">' + esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')) + '<div style="height:2cm"></div><b><u>' + esc(App.set('DIREKTUR') || '(.................................)') + '</u></b><br>Pimpinan</div></div>';
 }
 function cetakNominatif(p) {

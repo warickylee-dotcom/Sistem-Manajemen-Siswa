@@ -259,7 +259,7 @@ Router.daftar('absensi', {
       $('#pilih-prog', ctx.el).onchange = function () { st.program = this.value; location.hash = '#/absensi?program=' + this.value; };
       if (!d) { $('#abs-isi', ctx.el).innerHTML = '<div class="kartu">' + kosong('calendar-check', 'Pilih program', 'Rekap kehadiran, absensi manual, dan titik lokasi ditampilkan per program.') + '</div>'; return; }
       st.program = idp;
-      var tabs = [['rekap', 'Rekap Kehadiran'], ['manual', 'Absensi Manual'], ['titik', 'Titik Lokasi']].filter(function (t) { return t[0] !== 'titik' || Sesi.boleh('absensi.kelola'); });
+      var tabs = [['rekap', 'Rekap Kehadiran'], ['manual', 'Absensi Manual'], ['foto', 'Absen Foto'], ['titik', 'Titik Lokasi']].filter(function (t) { return (t[0] !== 'titik' || Sesi.boleh('absensi.kelola')) && (t[0] !== 'foto' || typeof tabAbsenFoto === 'function'); });   // v1.4.0: Absen Foto
       $('#abs-isi', ctx.el).innerHTML = '<div class="kartu"><div class="tab">' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><div id="tab-isi"></div></div>';
       var el = $('#tab-isi', ctx.el), kode = { H: ['H', 'hijau'], I: ['I', 'navy'], S: ['S', 'kuning'], A: ['A', 'merah'] };
       var gambar = function () {
@@ -274,6 +274,7 @@ Router.daftar('absensi', {
                 return '<td class="tengah" style="padding:6px">' + (c ? '<button class="pl ' + (kode[c.k] || ['', 'abu'])[1] + '" style="border:0;cursor:pointer" data-sel="' + o.id + '|' + x + '">' + (c.k || '?') + (c.luar ? '!' : '') + '</button>' : (x < hariIni() ? '<span class="redup">·</span>' : '')) + '</td>';
               }).join('') + '<td class="angka tebal">' + hadir + '/' + hariSd.length + '</td></tr>';
             }).join('') + '</tbody></table></div>';
+        } else if (st.tab === 'foto') { tabAbsenFoto(el, d, ctx, idp);   // v1.4.0: instruktur/admin memfoto peserta
         } else if (st.tab === 'manual') {
           st.tgl = st.tgl && d.hari.indexOf(st.tgl) > -1 ? st.tgl : (d.hari.indexOf(hariIni()) > -1 ? hariIni() : d.hari[0]);
           el.innerHTML = '<div class="baris bungkus mb16"><select class="inp" id="m-tgl" style="max-width:280px">' + d.hari.map(function (x, i) { return '<option value="' + x + '"' + (x === st.tgl ? ' selected' : '') + '>Hari ke-' + (i + 1) + ' · ' + fTgl(x, 'hari') + '</option>'; }).join('') + '</select><span class="tumbuh"></span>' +
