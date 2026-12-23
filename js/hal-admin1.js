@@ -233,9 +233,15 @@ Router.daftar('link', {
   render: function (ctx) {
     return Promise.all([Q('link.list', {}), Q('program.list', {}), Q('master.list', {})]).then(function (h) {
       if (ctx.basi()) return;
-      var daftar = h[0], prog = h[1], M = h[2], st = ctx.st; st.hal = st.hal || 1;
+      var semua = h[0], prog = h[1], M = h[2], st = ctx.st; st.hal = st.hal || 1;
+      /* v1.4.5: link dibagi per tab — Siswa · Asesor & Instruktur · Penempatan */
+      var TAB_LINK = [['Siswa', istilah('SISWA'), ['Siswa']], ['Tenaga', 'Asesor & ' + istilah('INSTRUKTUR'), ['Asesor', 'Instruktur']], ['Penempatan', 'Penempatan', ['Penempatan']]];
+      if (App.set('MODUL_AKTIF').indexOf('penempatan') < 0 && !semua.some(function (l) { return l.jenis === 'Penempatan'; })) TAB_LINK.pop();
+      st.tab = TAB_LINK.some(function (t) { return t[0] === (ctx.q.tab || st.tab); }) ? (ctx.q.tab || st.tab) : 'Siswa';
+      var jenisTab = TAB_LINK.filter(function (t) { return t[0] === st.tab; })[0][2], daftar = semua.filter(function (l) { return jenisTab.indexOf(l.jenis || 'Siswa') > -1; });
       ctx.el.innerHTML = '<div class="judul-hal" style="margin-top:0"><h2>Link Pendaftaran</h2><span class="hitung">' + daftar.length + '</span><div class="kanan-aksi">' + (Sesi.boleh('link.kelola') ? '<button class="btn btn-emas kecil" id="l-baru">' + ik('plus') + ' Buat Link</button>' : '') + '</div></div>' +
-        (!App.set('APP_URL') ? '<div class="pita-peringatan">' + ik('triangle-alert') + '<span>Alamat web belum diisi di Pengaturan → Identitas, jadi link memakai alamat halaman ini.</span></div>' : '') + '<div id="tbl"></div>';
+        (!App.set('APP_URL') ? '<div class="pita-peringatan">' + ik('triangle-alert') + '<span>Alamat web belum diisi di Pengaturan → Identitas, jadi link memakai alamat halaman ini.</span></div>' : '') +
+        '<div class="tab tab-link mb16" id="l-tab">' + TAB_LINK.map(function (t) { var n = semua.filter(function (l) { return t[2].indexOf(l.jenis || 'Siswa') > -1; }).length; return '<button data-ltab="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + esc(t[1]) + ' <span class="pl abu">' + n + '</span></button>'; }).join('') + '</div><div id="tbl"></div>';
       var url = function (l) { return App.set('APP_URL') ? l.url : location.origin + location.pathname + '#/daftar/' + l.token; };
       var gambar = function () {
         $('#tbl', ctx.el).innerHTML = tabel({ baris: daftar, hal: st.hal, satuan: 'link', kosong: kosong('link', 'Belum ada link', 'Buat link lalu bagikan ke calon peserta.'),
@@ -247,23 +253,26 @@ Router.daftar('link', {
       };
       gambar(); ikatTabel($('#tbl', ctx.el), st, { gambar: gambar });
       ctx.el.addEventListener('click', function (e) {
+        var lt = e.target.closest('[data-ltab]'); if (lt) { st.tab = lt.getAttribute('data-ltab'); st.hal = 1; if (ctx.q.tab) history.replaceState(null, '', '#/link'); ctx.q.tab = ''; ctx.segarkan(); return; }
         var s = e.target.closest('[data-salin]'); if (s) salinTeks(s.getAttribute('data-salin'));
         var m = e.target.closest('[data-menu-link]'); if (m) menuLink(daftar.filter(function (x) { return x.id === m.getAttribute('data-menu-link'); })[0], m, ctx);
       });
-      var bb = $('#l-baru', ctx.el); if (bb) bb.onclick = function () { formLink(prog, M, ctx); };
-      if (ctx.q.baru && bb) { history.replaceState(null, '', '#/link'); formLink(prog, M, ctx); }
+      var bb = $('#l-baru', ctx.el); if (bb) bb.onclick = function () { formLink(prog, M, ctx, st.tab); };
+      if (ctx.q.baru && bb) { history.replaceState(null, '', '#/link'); formLink(prog, M, ctx, st.tab); }
     });
   }
 });
-function formLink(prog, M, ctx) {
-  var m = Modal.buka({ judul: 'Buat link pendaftaran', isi: '<div class="kolom jarak-16"><div class="isian"><label>Untuk</label><div class="segmen" id="lj"><label><input type="radio" name="jenis" value="Siswa" checked>' + esc(istilah('SISWA')) + '</label><label><input type="radio" name="jenis" value="Instruktur">' + esc(istilah('INSTRUKTUR')) + '</label>' + (App.set('MODUL_AKTIF').indexOf('penempatan') > -1 ? '<label><input type="radio" name="jenis" value="Penempatan">Penempatan kerja</label>' : '') + '</div></div>' +
+function formLink(prog, M, ctx, tab) {
+  var awal = tab === 'Tenaga' ? 'Asesor' : tab === 'Penempatan' ? 'Penempatan' : 'Siswa', cek = function (j) { return j === awal ? ' checked' : ''; };   // v1.4.5: jenis mengikuti tab yang dibuka
+  var m = Modal.buka({ judul: 'Buat link pendaftaran', isi: '<div class="kolom jarak-16"><div class="isian"><label>Untuk</label><div class="segmen" id="lj"><label><input type="radio" name="jenis" value="Siswa"' + cek('Siswa') + '>' + esc(istilah('SISWA')) + '</label><label><input type="radio" name="jenis" value="Asesor"' + cek('Asesor') + '>Asesor</label><label><input type="radio" name="jenis" value="Instruktur">' + esc(istilah('INSTRUKTUR')) + '</label>' + (App.set('MODUL_AKTIF').indexOf('penempatan') > -1 ? '<label><input type="radio" name="jenis" value="Penempatan"' + cek('Penempatan') + '>Penempatan kerja</label>' : '') + '</div></div>' +
     '<div class="isian" id="lp-prog"><label>' + esc(istilah('PROGRAM')) + '</label><select class="inp" id="lp">' + opsiProgram(prog.filter(function (p) { return p.status !== 'Selesai'; }), '', 'Pilih program…') + '</select></div>' +
     '<div class="isian sembunyi" id="lp-ppn"><label>Program penempatan</label><select class="inp" id="lpp"><option value="">Pilih…</option>' + (M.program_penempatan || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.nama) + '</option>'; }).join('') + '</select></div>' +
     '<div class="isian"><label>Judul (opsional)</label><input class="inp" id="lju" placeholder="Bawaan: nama program"></div>' +
     '<div class="isian"><label>Batas waktu</label><div class="kolom" style="gap:6px" id="lb">' + [['h-1', 'H-1 pukul 23.59'], ['mulai', 'Hari mulai pukul 08.00'], ['tanpa', 'Tanpa batas'], ['kustom', 'Tanggal & jam sendiri']].map(function (x, i) { return '<label class="cek"><input type="radio" name="batas" value="' + x[0] + '"' + (i ? '' : ' checked') + '> ' + x[1] + '</label>'; }).join('') + '<input class="inp sembunyi" type="datetime-local" id="lk"></div></div>' +
     '<label class="cek"><input type="checkbox" id="la" checked> Izinkan calon peserta membuat akun dari link ini</label></div>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="l-ok">Buat Link</button>' });
-  m.el.addEventListener('change', function () { var j = $('input[name=jenis]:checked', m.el).value; $('#lp-prog', m.el).classList.toggle('sembunyi', j !== 'Siswa'); $('#lp-ppn', m.el).classList.toggle('sembunyi', j !== 'Penempatan'); $('#lk', m.el).classList.toggle('sembunyi', $('input[name=batas]:checked', m.el).value !== 'kustom'); });
+  var aturLink = function () { var j = $('input[name=jenis]:checked', m.el).value; $('#lp-prog', m.el).classList.toggle('sembunyi', j !== 'Siswa'); $('#lp-ppn', m.el).classList.toggle('sembunyi', j !== 'Penempatan'); $('#lk', m.el).classList.toggle('sembunyi', $('input[name=batas]:checked', m.el).value !== 'kustom'); };
+  m.el.addEventListener('change', aturLink); aturLink();
   $('#l-ok', m.el).onclick = function () {
     var p = { jenis: $('input[name=jenis]:checked', m.el).value, id_program: $('#lp', m.el).value, id_program_penempatan: $('#lpp', m.el).value, judul: $('#lju', m.el).value, batas_mode: $('input[name=batas]:checked', m.el).value, berlaku_sampai: $('#lk', m.el).value, izinkan_akun: $('#la', m.el).checked };
     sibuk(this, function () { return T('link.simpan', p).then(function (r) { m.tutup(); var u = App.set('APP_URL') ? r.url : location.origin + location.pathname + '#/daftar/' + r.token; Modal.buka({ judul: 'Link siap dibagikan', isi: '<div class="inp" style="display:flex;align-items:center;height:auto;padding:12px 16px;border-radius:12px;word-break:break-all">' + esc(u) + '</div><div class="tengah mt16">' + qrSvg(u, 160) + '</div>', kaki: '<button class="btn btn-garis" onclick="salinTeks(\'' + esc(u) + '\')">' + ik('copy') + ' Salin</button><a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink('', 'Silakan mendaftar melalui link berikut: ' + u) + '">' + ik('message-circle') + ' Kirim lewat WhatsApp</a>' }); ctx.segarkan(); }, tampilGalat); });

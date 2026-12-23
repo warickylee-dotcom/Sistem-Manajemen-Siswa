@@ -11,6 +11,7 @@ var SPEC_INS = [
   { k: 'no_hp', label: 'No. HP', tipe: 'hp' }, { k: 'email', label: 'Email', tipe: 'email' }, { k: 'alamat', label: 'Alamat', tipe: 'area', baris: 2, lebar: 'penuh', kapital: true },
   { k: 'provinsi', label: 'Provinsi', tipe: 'provinsi', anak: 'kab_kota' }, { k: 'kab_kota', label: 'Kabupaten/Kota', tipe: 'kabkota' }, { k: 'npwp', label: 'NPWP', ph: 'Kosongkan bila tidak diubah' },
   { k: 'bpjs', label: 'BPJS Ketenagakerjaan', tipe: 'yatidak' }, { k: 'status', label: 'Status', tipe: 'segmen', opsi: ['Aktif', 'Nonaktif'], awal: 'Aktif' },
+  { k: 'jenis_tenaga', label: 'Sebagai', tipe: 'segmen', opsi: ['Instruktur', 'Asesor', 'Instruktur & Asesor'], awal: 'Instruktur' },   // v1.4.5
   { k: 'bidang', label: 'Bidang pelatihan yang dikuasai', ph: 'Pisahkan dengan koma', lebar: 'penuh' }, { k: 'judul_profesi', label: 'Judul profesi' }, { k: 'tentang_saya', label: 'Tentang saya', tipe: 'area', maks: 600, lebar: 'penuh' }
 ];
 Router.daftar('instruktur', {
@@ -24,7 +25,7 @@ Router.daftar('instruktur', {
       ctx.el.innerHTML = '<div class="judul-hal" style="margin-top:0"><h2>Data ' + esc(istilah('INSTRUKTUR')) + '</h2><span class="hitung">' + d.length + '</span><div class="kanan-aksi">' + (Sesi.boleh('instruktur.kelola') ? '<button class="btn btn-emas kecil" id="i-baru">' + ik('plus') + ' Tambah</button>' : '') + '</div></div><div id="tbl"></div>';
       var gambar = function () {
         $('#tbl', ctx.el).innerHTML = tabel({ baris: d, hal: st.hal, satuan: 'instruktur', kosong: kosong('user-round-check', 'Belum ada instruktur', 'Tambahkan instruktur atau buat link pendaftaran instruktur.'),
-          kolom: [{ label: 'Nama', render: function (r) { return '<div class="baris">' + avatar(r.nama, r.foto) + '<div><span class="utama">' + namaKlik(r.nama, r.id, 'Instruktur') + '</span><span class="sub">' + esc(r.nik_samar || '') + '</span></div></div>'; } },
+          kolom: [{ label: 'Nama', render: function (r) { return '<div class="baris">' + avatar(r.nama, r.foto) + '<div><span class="utama">' + namaKlik(r.nama, r.id, 'Instruktur') + '</span><span class="sub">' + esc(r.nik_samar || '') + (r.jenis_tenaga && r.jenis_tenaga !== 'Instruktur' ? ' <span class="pl emas">' + esc(r.jenis_tenaga) + '</span>' : '') + '</span></div></div>'; } },
             { label: 'Bidang', render: function (r) { return esc(r.bidang || '–'); } }, { label: 'Kontak', render: function (r) { return fHp(r.no_hp) + '<span class="sub">' + esc(r.email || '') + '</span>'; } },
             { label: 'Program', angka: true, k: 'program' }, { label: 'Status', render: function (r) { return pill(r.status) + (r.punya_akun ? '' : ' <span class="pl abu">tanpa akun</span>'); } },
             { label: 'Aksi', kls: 'aksi', render: function (r) { return '<a class="aksi-pil" href="#/instruktur/' + r.id + '">Lihat</a>'; } }] });
@@ -55,16 +56,19 @@ function formInstruktur(d, ctx) {
   var v = Object.assign({}, d, { nik: '', npwp: '' });
   var m = Modal.buka({ judul: d.id ? 'Ubah ' + istilah('INSTRUKTUR') : 'Tambah ' + istilah('INSTRUKTUR'), lebar: 'lebar', isi: F.render(SPEC_INS.map(function (s) { return s.k === 'nik' && d.id ? Object.assign({}, s, { ph: (d.nik_samar || '') + ' (kosongkan bila tidak diubah)' }) : s; }), v) +
     '<h4 class="mt24 mb8">Sertifikat kompetensi, metodologi, asesor</h4><div id="srt">' + ['Kompetensi', 'Metodologi', 'Asesor'].map(function (j) { var a = (d.sertifikasi || []).filter(function (s) { return s.jenis === j; })[0]; return '<div class="baris mb8"><label class="cek" style="min-width:140px"><input type="checkbox" data-srt="' + j + '"' + (a ? ' checked' : '') + '> ' + j + '</label><input class="inp kecil" data-srt-no="' + j + '" placeholder="Nomor blanko" value="' + esc(a ? a.nomor : '') + '"></div>'; }).join('') + '</div>' +
+    '<h4 class="mt24 mb8">Riwayat pendidikan, keahlian, bahasa, sertifikasi lain <span class="redup kecil">(untuk CV)</span></h4><p class="redup kecil mb8">Pilih jenis <b>Riwayat pendidikan</b> untuk sekolah/kampus; keterangan berisi jurusan.</p>' + ulangHtml('cv', d.cv || [], {}) +   /* v1.4.5 */
+    '<h4 class="mt24 mb8">Pengalaman kerja / mengajar <span class="redup kecil">(untuk CV)</span></h4>' + ulangHtml('riwayat_kerja', d.riwayat_kerja || [], {}) +
     '<div class="grid g2 mt16" style="gap:12px">' + kotakUnggah('foto', 'Pas foto CV', 'image/*', 'Pas foto') + kotakUnggah('ttd', 'Tanda tangan', 'image/png,image/jpeg', 'Tanda tangan (PNG latar transparan)') + '</div>' +
     (!d.id_user ? '<label class="cek mt16"><input type="checkbox" id="buat-akun" checked> Buatkan akun login (password bawaan 12345678, wajib diganti)</label>' : ''),
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="i-ok">Simpan</button>' });
-  F.ikat(m.el, SPEC_INS, v); pasangUnggah(m.el);
+  F.ikat(m.el, SPEC_INS, v); pasangUnggah(m.el); ikatUlang(m.el, {});
   $('#i-ok', m.el).onclick = function () {
     var data = F.baca(m.el, SPEC_INS); if (!data.nama) return F.galat(m.el, { message: 'Nama wajib diisi.', fields: { nama: 'Wajib diisi.' } });
     if (d.id) { data.id = d.id; if (!data.nik) delete data.nik; if (!data.npwp) delete data.npwp; }
     data.bidang = String(data.bidang || '').split(',').map(function (x) { return x.trim(); }).filter(String);
     data.sertifikasi = $$('[data-srt]', m.el).filter(function (c) { return c.checked; }).map(function (c) { return { jenis: c.getAttribute('data-srt'), nomor: $('[data-srt-no="' + c.getAttribute('data-srt') + '"]', m.el).value }; });
     data.foto = nilaiUnggah(m.el, 'foto') || undefined; data.ttd = nilaiUnggah(m.el, 'ttd') || undefined;
+    data.cv = bacaUlang(m.el, 'cv'); data.riwayat_kerja = bacaUlang(m.el, 'riwayat_kerja');   // v1.4.5
     var ba = $('#buat-akun', m.el); if (ba && ba.checked) data.buat_akun = true;
     sibuk(this, function () { return T('instruktur.simpan', { data: data }).then(function () { m.tutup(); Toast.sukses('Data instruktur tersimpan.'); ctx.segarkan(); }, function (er) { F.galat(m.el, er); }); });
   };
@@ -75,18 +79,19 @@ var SPEC_PROGRAM = function (M, ins, pemilik) {
   return [{ k: 'nama', label: 'Nama program', wajib: true, lebar: 'penuh' }, { k: 'kejuruan', label: 'Kejuruan', wajib: true, tipe: 'pilih', opsi: (M.kejuruan || []).concat(['+ Ketik baru…']) }, { k: 'kejuruan_baru', label: 'Kejuruan baru', kondisi: function (v) { return v.kejuruan === '+ Ketik baru…'; } },
     { k: 'paket', label: 'Paket' }, { k: 'jenis', label: 'Jenis', tipe: 'pilih', opsi: M.jenis_program || [] }, { k: 'metode', label: 'Metode', tipe: 'pilih', opsi: M.metode_program || [] },
     { k: 'id_pemilik', label: 'Instansi pemilik program', tipe: 'pilih', opsi: pemilik.map(function (p) { return { v: p.id, l: p.nama }; }) },
-    { k: 'mulai', label: 'Tanggal mulai', tipe: 'tanggal', wajib: true }, { k: 'selesai', label: 'Tanggal selesai', tipe: 'tanggal', wajib: true }, { k: 'jp', label: 'Jam Pelatihan (JP)', tipe: 'angka' },
+    { k: 'mulai', label: 'Tanggal mulai', tipe: 'tanggal', wajib: true, wajibJika: function (v) { return v.status !== 'Selesai'; }, bantu: 'Boleh dikosongkan bila status Selesai (pelatihan lampau, untuk data alumni).' }, { k: 'selesai', label: 'Tanggal selesai', tipe: 'tanggal', wajib: true, wajibJika: function (v) { return v.status !== 'Selesai'; } }, { k: 'jp', label: 'Jam Pelatihan (JP)', tipe: 'angka' },
     { k: 'hari', label: 'Hari pelatihan', tipe: 'pilih', opsi: ['Senin–Jumat', 'Senin–Sabtu', 'Setiap hari'], awal: 'Senin–Jumat' }, { k: 'libur', label: 'Tanggal libur', ph: 'yyyy-mm-dd, pisahkan dengan koma', lebar: 'penuh' },
     { k: 'lokasi', label: 'Lokasi pelatihan', lebar: 'penuh' }, { k: 'id_instruktur', label: 'Instruktur (opsional)', tipe: 'pilih', opsi: ins.map(function (i) { return { v: i.id, l: i.nama }; }) },
     { k: 'kuota', label: 'Kuota', tipe: 'angka', bantu: 'Kosong = tanpa batas. Peserta di atas kuota tetap tersimpan dan ditandai.' },
     { k: 'id_desain_sertifikat', label: 'Desain sertifikat', tipe: 'pilih', ph: 'Desain bawaan', opsi: (M._desain || []).map(function (x) { return { v: x.id, l: x.nama }; }) },
     { k: 'uji_kompetensi', label: 'Uji kompetensi', tipe: 'yatidak', awal: 'Tidak' }, { k: 'skema', label: 'Nama skema', ph: 'Kosongkan = "Belum tahu nama skema"', kondisi: function (v) { return v.uji_kompetensi === 'Ya'; } },
-    { k: 'kontak_admin', label: 'WhatsApp admin program', tipe: 'hp', bantu: 'Dipakai tombol Hubungi Admin di portal siswa.' }, { k: 'status', label: 'Status', tipe: 'segmen', opsi: ['Aktif', 'Draf', 'Dibatalkan'], awal: 'Aktif' }];
+    { k: 'kontak_admin', label: 'WhatsApp admin program', tipe: 'hp', bantu: 'Dipakai tombol Hubungi Admin di portal siswa.' }, { k: 'status', label: 'Status', tipe: 'segmen', opsi: ['Aktif', 'Draf', 'Selesai', 'Dibatalkan'], awal: 'Aktif', bantu: 'Selesai: pelatihan sudah berakhir — pendaftaran tertutup, data alumni bisa dimasukkan.' }];
 };
 function formProgram(d, ctx) {
   Q('master.list', {}).then(function (Ml) {
     var M = masterPeta(Ml), spec = SPEC_PROGRAM(M, Ml.instruktur, Ml.pemilik || []), v = Object.assign({ radius_m: App.set('RADIUS_BAWAAN_M') }, d);
-    if (v.status && ['Draf', 'Dibatalkan'].indexOf(v.status) < 0) v.status = 'Aktif';
+    if (d.status_asli) v.status = ['Draf', 'Dibatalkan', 'Selesai'].indexOf(d.status_asli) > -1 ? d.status_asli : 'Aktif';   // v1.4.5: status yang tersimpan, bukan hasil hitung tanggal
+    else if (v.status && ['Draf', 'Dibatalkan'].indexOf(v.status) < 0) v.status = 'Aktif';
     var m = Modal.buka({ judul: d.id ? 'Ubah ' + istilah('PROGRAM') : 'Tambah ' + istilah('PROGRAM'), lebar: 'lebar', isi: F.render(spec, v) + '<div class="pita-info mt16" id="jml-hari">' + ik('calendar-days') + '<span>Jumlah hari pelatihan dihitung otomatis.</span></div>' + absensiDokHtml(v, M.jenis_dokumen || []), kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="p-ok">Simpan</button>' });
     F.ikat(m.el, spec, v);
     var hitung = function () { var x = F.baca(m.el, spec); $('#jml-hari span', m.el).textContent = x.mulai && x.selesai ? hitungHari(x).length + ' hari pelatihan (' + (x.hari || 'Senin–Jumat') + ', dikurangi libur)' : 'Jumlah hari pelatihan dihitung otomatis.'; };
@@ -159,13 +164,13 @@ function detailProgram(ctx, id) {
     ctx.el.innerHTML = '<a href="#/program" class="tebal kecil">' + ik('arrow-left', 's16') + ' Semua program</a>' +
       '<div class="kartu mt16"><div class="baris bungkus atas" style="gap:20px"><div class="tumbuh"><div class="baris bungkus"><span class="chip">' + esc(p.kejuruan) + '</span>' + pill(p.status) + (p.peserta_dikunci ? '<span class="chip emas">' + ik('lock', 's14') + ' Daftar dikunci</span>' : '') + '</div><h2 class="mt8">' + esc(p.nama) + '</h2>' +
         '<div class="baris bungkus mt8 redup kecil" style="gap:16px"><span>' + ik('calendar', 's14') + ' ' + fTgl(p.mulai) + ' – ' + fTgl(p.selesai) + '</span><span>' + ik('clock', 's14') + ' ' + (p.jp || '–') + ' JP · ' + p.hari_list.length + ' hari (' + esc(p.hari || 'Senin–Jumat') + ')</span><span>' + ik('map-pin', 's14') + ' ' + esc(p.lokasi || '–') + '</span>' + (p.instruktur ? '<span>' + ik('user-round', 's14') + ' ' + namaKlik(p.instruktur, p.id_instruktur, 'Instruktur') + '</span>' : '') + (p.pemilik ? '<span>' + ik('building-2', 's14') + ' ' + esc(p.pemilik) + '</span>' : '') + '</div></div>' +
-        '<div class="baris bungkus">' + (Sesi.boleh('program.kelola') ? '<button class="btn btn-garis kecil" id="p-ubah">' + ik('pencil', 's16') + ' Ubah</button>' : '') + (Sesi.boleh('cetak.lihat') ? '<button class="btn btn-garis kecil" id="p-paket">' + ik('folder-down', 's16') + ' Paket Berkas</button><button class="btn btn-emas kecil" id="p-cetak">' + ik('printer', 's16') + ' Cetak Nominatif</button>' : '') + '</div></div>' +
+        '<div class="baris bungkus">' + (Sesi.boleh('program.kelola') ? '<button class="btn btn-garis kecil" id="p-ubah">' + ik('pencil', 's16') + ' Ubah</button>' + (typeof tombolStatusProgram === 'function' ? tombolStatusProgram(p) : '') : '') + (Sesi.boleh('cetak.lihat') ? '<button class="btn btn-garis kecil" id="p-paket">' + ik('folder-down', 's16') + ' Paket Berkas</button><button class="btn btn-emas kecil" id="p-cetak">' + ik('printer', 's16') + ' Cetak Nominatif</button>' : '') + '</div></div>' +
         '<div class="grid g4 mt16" style="gap:12px">' + [['Peserta aktif', aktif.length + (p.kuota ? ' / ' + p.kuota : '')], ['Diterima', p.diterima], ['Lulus', p.lulus], ['Uji kompetensi', p.uji_kompetensi === 'Ya' ? (p.skema || 'Ya') : 'Tidak']].map(function (x) { return '<div class="stat" style="cursor:default"><div class="lbl" style="min-height:0">' + x[0] + '</div><div class="nilai" style="font-size:20px;line-height:28px">' + esc(x[1]) + '</div></div>'; }).join('') + '</div></div>' +
       '<div class="kartu mt24"><div class="tab">' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '<a href="#/absensi?program=' + id + '">Absensi ↗</a><a href="#/laporan?program=' + id + '">Laporan Foto ↗</a><a href="#/sertifikat?program=' + id + '">Sertifikat ↗</a></div><div id="tab-isi"></div></div>';
     var gambarTab = function () {
       var el = $('#tab-isi', ctx.el);
       if (st.tab === 'peserta') {
-        el.innerHTML = '<div class="baris bungkus mb16">' + (Sesi.boleh('program.peserta') ? '<button class="btn btn-garis kecil" id="ps-tambah">' + ik('user-plus', 's16') + ' Tambah peserta</button><button class="btn ' + (p.peserta_dikunci ? 'btn-garis' : 'btn-navy') + ' kecil" id="ps-kunci">' + ik(p.peserta_dikunci ? 'lock-open' : 'lock', 's16') + (p.peserta_dikunci ? ' Buka kunci daftar' : ' Kunci Daftar Peserta') + '</button>' : '') + '<span class="tumbuh"></span><span class="redup kecil">' + ik('grip-vertical', 's14') + ' Geser baris untuk mengubah urutan nominatif</span></div>' +
+        el.innerHTML = '<div class="baris bungkus mb16">' + (Sesi.boleh('program.peserta') ? '<button class="btn btn-garis kecil" id="ps-tambah">' + ik('user-plus', 's16') + ' Tambah peserta</button>' + (Sesi.boleh('siswa.tambah') ? '<button class="btn btn-garis kecil" id="ps-alumni">' + ik('graduation-cap', 's16') + ' Tambah data alumni</button>' : '') + '<button class="btn ' + (p.peserta_dikunci ? 'btn-garis' : 'btn-navy') + ' kecil" id="ps-kunci">' + ik(p.peserta_dikunci ? 'lock-open' : 'lock', 's16') + (p.peserta_dikunci ? ' Buka kunci daftar' : ' Kunci Daftar Peserta') + '</button>' : '') + '<span class="tumbuh"></span><span class="redup kecil">' + ik('grip-vertical', 's14') + ' Geser baris untuk mengubah urutan nominatif</span></div>' +
           tabel({ baris: peserta, idKey: 'id_pendaftaran', per: 500, tanpaKaki: true, kelasBaris: function (r) { return (r.disabilitas === 'Ya' ? 'sorot-disabilitas' : '') + (r.melebihi_kuota === 'Ya' ? ' merah' : ''); }, kosong: kosong('users', 'Belum ada peserta', 'Bagikan link pendaftaran atau tambahkan peserta dari Data Siswa.'),
             kolom: [{ label: '', render: function () { return '<span class="redup" style="cursor:grab">' + ik('grip-vertical', 's16') + '</span>'; } },
               { label: 'Nama', render: function (r) { return '<div class="baris">' + avatar(r.nama, r.foto) + '<div><span class="utama">' + namaKlik(r.nama, r.id) + '</span><span class="sub">' + esc(r.nik_samar || '') + (r.melebihi_kuota === 'Ya' ? ' · <b style="color:var(--c-merah)">di atas kuota</b>' : '') + '</span></div></div>'; } },
@@ -199,6 +204,8 @@ function detailProgram(ctx, id) {
       T('program.peserta', { id: s.getAttribute('data-status'), data: { status: s.value } }).then(function () { Toast.sukses('Status diubah menjadi ' + s.value + '.'); ctx.segarkan(); }, function (er) { tampilGalat(er); ctx.segarkan(); });
     });
     var u = $('#p-ubah', ctx.el); if (u) u.onclick = function () { formProgram(p, ctx); };
+    var ps = $('#p-status', ctx.el); if (ps) ps.onclick = function () { formStatusProgram(p, ctx); };   // v1.4.5
+    ctx.el.addEventListener('click', function (e) { if (e.target.closest('#ps-alumni')) formAlumni(p, ctx); });   // v1.4.5
     var c = $('#p-cetak', ctx.el); if (c) c.onclick = function () { cetakNominatif(p); };
     var pk = $('#p-paket', ctx.el); if (pk) pk.onclick = function () { paketBerkas(p); };
   });
@@ -297,9 +304,10 @@ Router.daftar('absensi', {
             '<div class="isian"><label>Radius: <b id="t-rv">' + (L.radius_m || 100) + '</b> m</label><input type="range" id="t-r" min="20" max="1000" step="10" value="' + (L.radius_m || 100) + '" style="accent-color:var(--c-aksen)"></div>' +
             '<div class="baris bungkus"><button class="btn btn-garis kecil" id="t-saya">' + ik('locate-fixed', 's16') + ' Pakai lokasi saya sekarang</button><button class="btn btn-emas kecil" id="t-simpan">' + ik('save', 's16') + ' Simpan titik</button></div>' +
             '<p class="redup kecil">Lokasi dicek saat absen masuk, pulang, dan cek acak. Akurasi GPS bisa meleset di dalam gedung.</p></div>' +
-            '<div class="kartu tipis" style="background:var(--c-halus);box-shadow:none;display:flex;align-items:center;justify-content:center;min-height:240px;text-align:center"><div>' + ik('map-pinned', 's48 emas') + '<p class="mt8">' + (L.lintang ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + L.lintang + ',' + L.bujur + '">Lihat titik di Google Maps ↗</a>' : 'Titik lokasi belum diatur') + '</p></div></div></div>';
+            (typeof petaLokasiHtml === 'function' ? petaLokasiHtml(L) : '') + '</div>';   /* v1.4.5: cari nama tempat (Google Maps) + peta tampil */
           $('#t-r', el).oninput = function () { $('#t-rv', el).textContent = this.value; };
-          $('#t-saya', el).onclick = function () { var b = this; sibuk(b, function () { return lokasiSaya().then(function (p) { $('#t-lat', el).value = p.coords.latitude.toFixed(6); $('#t-lng', el).value = p.coords.longitude.toFixed(6); Toast.info('Akurasi ± ' + Math.round(p.coords.accuracy) + ' m'); }, function (er) { Toast.galat(er.message || 'Lokasi tidak didapat.'); }); }); };
+          var segarPeta = typeof pasangPetaLokasi === 'function' ? pasangPetaLokasi(el) : function () { };
+          $('#t-saya', el).onclick = function () { var b = this; sibuk(b, function () { return lokasiSaya().then(function (p) { $('#t-lat', el).value = p.coords.latitude.toFixed(6); $('#t-lng', el).value = p.coords.longitude.toFixed(6); segarPeta(); Toast.info('Akurasi ± ' + Math.round(p.coords.accuracy) + ' m'); }, function (er) { Toast.galat(er.message || 'Lokasi tidak didapat.'); }); }); };
           $('#t-simpan', el).onclick = function () { sibuk(this, function () { return T('absensi.titik', { id_program: idp, lintang: $('#t-lat', el).value, bujur: $('#t-lng', el).value, radius_m: $('#t-r', el).value }).then(function () { Toast.sukses('Titik lokasi disimpan.'); ctx.segarkan(); }, tampilGalat); }); };
         }
         Berkas.pasang(el);

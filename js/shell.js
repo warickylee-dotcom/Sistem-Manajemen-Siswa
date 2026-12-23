@@ -24,6 +24,7 @@ var Shell = {
     var padat = b.menu.length > 9 && !portal;
     root.innerHTML =
       '<aside class="sb' + (padat ? ' padat' : '') + '" id="sb">' +
+        '<button type="button" class="sb-ciut" id="sb-ciut" aria-label="Ringkas atau lebarkan menu" title="Ringkas / lebarkan menu">' + ik('chevrons-left', 's16') + '</button>' +   /* v1.4.5 */
         '<div class="sb-kepala"><div class="sb-logo">' + logoHtml() + '</div><div class="teks"><div class="sb-nama">' + esc(s.SINGKATAN || s.NAMA_PERUSAHAAN) + '</div><div class="sb-slogan">' + esc(portal ? 'Portal ' + istilah('SISWA') : (s.SLOGAN || '')) + '</div></div></div>' +
         '<div class="sb-profil">' + avatar(me.nama, me.foto, '') + '<div class="teks potong"><b class="potong">' + esc(me.nama) + '</b><span>' + esc(me.roleNama) + '</span></div></div>' +
         '<nav class="sb-menu" aria-label="Menu utama">' + menuHtml + '</nav>' +
@@ -50,6 +51,13 @@ var Shell = {
     Berkas.pasang(root);
     $('#btn-keluar').onclick = function () { konfirmasi('Keluar dari aplikasi?', 'Sesi di semua tab peramban ini akan diakhiri.', { ya: 'Keluar' }).then(function (y) { if (y) Sesi.keluar('Anda sudah keluar.'); }); };
     $('#btn-laci').onclick = function (e) { e.stopPropagation(); $('#sb').classList.toggle('buka'); };
+    $('#sb-ciut').onclick = function (e) {   // v1.4.5: ringkas menu jadi ikon saja / lebarkan lagi (layar lebar), diingat per perangkat
+      e.stopPropagation();
+      var de = document.documentElement, mini = !de.hasAttribute('data-menu-mini');
+      de.classList.add('menu-gerak'); setTimeout(function () { de.classList.remove('menu-gerak'); window.dispatchEvent(new Event('resize')); }, 260);
+      if (mini) de.setAttribute('data-menu-mini', 'ya'); else de.removeAttribute('data-menu-mini');
+      try { localStorage.setItem('smsp_menu_mini', mini ? 'ya' : 'tidak'); } catch (x) { }
+    };
     $('#btn-menu-tetap').onclick = function () {   // v1.3.0: sembunyikan/tampilkan menu samping di layar lebar (pilihan per perangkat)
       var de = document.documentElement, tutup = !de.hasAttribute('data-menu-tutup');
       if (tutup) de.setAttribute('data-menu-tutup', 'ya'); else de.removeAttribute('data-menu-tutup');
@@ -226,8 +234,14 @@ var PasTabel = {
   jadwal: function () { var self = this; clearTimeout(this.t); this.t = setTimeout(function () { self.atur(); }, 80); },
   atur: function () {
     var isi = this.isi; if (!isi || !document.body.contains(isi)) return;
+    var posisi = [];   // v1.4.5: posisi gulir panel dipertahankan saat ukurannya dihitung ulang
+    $$('.tbl-gulir, .panel-gulir', isi).forEach(function (w) { posisi.push([w, w.scrollTop]); w.classList.remove('tbl-gulir', 'panel-gulir'); w.style.maxHeight = ''; });
+    this.aturTabel(isi);
+    this.aturPanel(isi);
+    posisi.forEach(function (x) { if (x[1] && (x[0].classList.contains('tbl-gulir') || x[0].classList.contains('panel-gulir'))) x[0].scrollTop = x[1]; });
+  },
+  aturTabel: function (isi) {
     var semua = $$('.tbl-wrap', isi).filter(function (w) { return !w.closest('.modal, .laci') && w.getClientRects().length; });
-    semua.forEach(function (w) { if (w.classList.contains('tbl-gulir')) { w.classList.remove('tbl-gulir'); w.style.maxHeight = ''; } });
     if (semua.length !== 1 || lebarUi() <= 760) return;
     var w = semua[0], hal = isi.lastElementChild; if (!hal || w.style.maxHeight) return;
     var z = UkuranUi.z || 1, gs = getComputedStyle(isi), zi = isi.getBoundingClientRect(), r = w.getBoundingClientRect(), h = hal.getBoundingClientRect();
@@ -235,6 +249,45 @@ var PasTabel = {
     var ruang = zi.height - (parseFloat(gs.paddingTop) + parseFloat(gs.paddingBottom)) * z;    // tinggi tampak area isi
     var tersedia = ruang - (r.top - h.top) - bawah - 6 * z;                                   // tinggi tampak yang tersisa untuk tabel
     if (tersedia >= 260 * z && r.height > tersedia + 4) { w.style.maxHeight = Math.floor(pxUi(tersedia)) + 'px'; w.classList.add('tbl-gulir'); }
+  },
+  /* v1.4.5 — halaman tanpa satu tabel utama (panel kiri-kanan, tab, daftar kartu, papan, formulir panjang):
+     bagian daftar/isi bergulir di tempatnya sendiri; judul, pencarian, tab, dan tombol Simpan tetap diam — sama seperti Data Siswa.
+     Dashboard tetap bergulir utuh. Di HP (≤ 760 px) seluruh isi tetap bergulir seperti biasa. */
+  PANEL: {
+    panduan: ['#pd-toc', '#pd-badan'],
+    pengaturan: ['#pg-f', '#ai-panel'],
+    program: ['#kartu-prog'],
+    master: ['#ms > .kartu > .kolom'],
+    penempatan: ['#pp-isi .papan'],
+    ekspor: ['.isi-hal > .grid.tata-dash > .kolom:last-child']
+  },
+  LEWATI: { dashboard: 1 },
+  aturPanel: function (isi) {
+    var r = Router.kini && Router.kini.r, id = r && r.id, hal = isi.lastElementChild, z = UkuranUi.z || 1;
+    if (!hal || !id || this.LEWATI[id] || lebarUi() <= 760) return;
+    var luber = function () { return isi.scrollHeight - isi.clientHeight > 2; };
+    if (!luber()) return;
+    var calon = [];
+    (this.PANEL[id] || []).forEach(function (sel) { $$(sel, isi).forEach(function (e) { calon.push(e); }); });
+    $$('.tab + *', isi).forEach(function (e) { if (!e.classList.contains('tab')) calon.push(e); });   // isi tab di dalam kartu (Blast, Manajemen User, dll.)
+    calon = calon.filter(function (e, i) { return calon.indexOf(e) === i && !e.closest('.modal, .laci') && e.getClientRects().length && !e.querySelector('.tbl-gulir') && !e.closest('.tbl-gulir'); })
+      .sort(function (a, b) { return b.getBoundingClientRect().height - a.getBoundingClientRect().height; });
+    var gs = getComputedStyle(isi), bawahIsi = isi.getBoundingClientRect().bottom - parseFloat(gs.paddingBottom) * z;
+    var ruangBawah = function (e) {   // tinggi yang tetap harus terlihat di bawah elemen: tombol/kaki di bawahnya + jarak dalam kartu pembungkusnya
+      var t = 0, n = e;
+      while (n && n !== hal && n.parentElement) {
+        var p = n.parentElement, rb = n.getBoundingClientRect().bottom, maks = rb;
+        [].forEach.call(p.children, function (c) { if (c === n || !c.getClientRects().length) return; var cr = c.getBoundingClientRect(); if (cr.top >= rb - 1) maks = Math.max(maks, cr.bottom + parseFloat(getComputedStyle(c).marginBottom) * z); });
+        var ps = getComputedStyle(p); t += (maks - rb) + (parseFloat(ps.paddingBottom) + parseFloat(ps.borderBottomWidth)) * z;
+        if (p === hal) break; n = p;
+      }
+      return t;
+    };
+    for (var i = 0; i < calon.length && luber(); i++) {
+      var e = calon[i]; if (e.closest('.panel-gulir')) continue;
+      var er = e.getBoundingClientRect(), tersedia = bawahIsi - er.top - ruangBawah(e) - 6 * z;
+      if (tersedia >= 200 * z && er.height > tersedia + 4) { e.style.maxHeight = Math.floor(pxUi(tersedia)) + 'px'; e.classList.add('panel-gulir'); }
+    }
   }
 };
 

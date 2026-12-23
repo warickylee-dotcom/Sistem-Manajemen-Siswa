@@ -619,6 +619,9 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 
 /* ---------- v1.2.1: tabel utama bergulir di tempat — pencarian, filter, tombol, dan judul kolom tetap diam ---------- */
 .tbl-wrap.tbl-gulir { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; contain: paint; }
+.panel-gulir { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; }   /* v1.4.5: panel/daftar bergulir di tempat */
+.papan.panel-gulir { overflow-x: auto; }
+@media print { .panel-gulir { max-height: none !important; overflow: visible !important; } }
 .tbl-wrap.tbl-gulir .tbl th { top: -1px; border-bottom: 0; box-shadow: 0 -3px 0 var(--c-kartu), inset 0 -1px 0 var(--c-garis); z-index: 2; }
 @media print { .tbl-wrap.tbl-gulir { max-height: none !important; overflow: visible; } }
 
@@ -818,3 +821,26 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 .cg-kaki { align-items: center; border-top: 1px solid var(--c-garis); padding-top: 8px; gap: 8px; }
 @media (max-width: 640px) { .cetak-gaya { margin: 8px 10px 0; } .cg-isian, .cg-isian input[type=range], .cg-isian select { width: 100%; min-width: 0; } .cg-baris { gap: 10px; } }
 @media print { .cetak-gaya { display: none !important; } }
+
+/* ===== v1.4.5: menu kiri bisa diringkas jadi ikon saja (tombol bulat di tepi menu) — layar lebar saja ===== */
+.sb-ciut { display: none; }
+@media (min-width: 1101px) {
+  :is([data-menu-posisi="kiri"], :not([data-menu-posisi])) .sb-ciut { display: flex; position: absolute; top: 34px; right: -13px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; align-items: center; justify-content: center; padding: 0;
+    background: var(--c-kartu); color: var(--c-teks); border: 1px solid var(--c-garis); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); cursor: pointer; transition: transform var(--gerak), background var(--gerak); }
+  .sb-ciut:hover { background: var(--c-aksen); color: var(--c-pada-aksen); }
+  html[data-menu-mini]:not([data-menu-tutup]) { --sb-w: 76px; }
+  [data-menu-mini] .sb-ciut .ik { transform: rotate(180deg); }
+  [data-menu-mini] .sb { padding-left: 12px; }
+  [data-menu-mini] :is(.sb-kepala .teks, .sb-profil .teks, .sb-grup, .sb-menu a span, .sb-kartu, .sb-keluar span) { display: none; }
+  [data-menu-mini] .sb-kepala { justify-content: center; padding-right: 12px; } [data-menu-mini] .sb-profil { justify-content: center; padding-right: 0; margin-right: 12px; } [data-menu-mini] .sb-profil .av { width: 42px; height: 42px; }
+  [data-menu-mini] .sb-menu a { justify-content: center; padding: 0 12px 0 8px; } [data-menu-mini] .sb-menu a .lencana { position: absolute; top: 4px; right: 8px; margin: 0; } [data-menu-mini] .sb-kaki { margin-right: 12px; }
+  [data-menu-mini] .sb-keluar { justify-content: center; padding-left: 0; padding-right: 0; }
+  .menu-gerak .sb { transition: width .22s cubic-bezier(.2, 0, 0, 1); } .menu-gerak .app { transition: padding-left .22s cubic-bezier(.2, 0, 0, 1); }
+  .menu-gerak .app .bilah-bawah, .menu-gerak .bilah-bawah.di-app { transition: left .22s cubic-bezier(.2, 0, 0, 1); }
+}
+
+/* ===== v1.4.5: peta titik lokasi ===== */
+.peta-wadah { border-radius: 16px; overflow: hidden; background: var(--c-halus); border: 1px solid var(--c-garis); min-height: 280px; display: flex; align-items: center; justify-content: center; }
+.peta-wadah iframe { display: block; width: 100%; height: 320px; border: 0; }
+@media (max-width: 760px) { .peta-wadah iframe { height: 260px; } }
+#al-tbl .inp { background: var(--c-kartu); border: 1px solid var(--c-garis); border-radius: 8px; box-shadow: none; } #al-tbl .inp:focus { border-color: var(--c-aksen); } #al-tbl td { border-bottom: 0; }

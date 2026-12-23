@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.4.4';
+var VERSI_APP = '1.4.5';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -414,6 +414,8 @@ var App = {
     atr('data-corak', this.setting.CORAK_LATAR, 'polos'); atr('data-menu-posisi', this.setting.POSISI_MENU, 'kiri'); atr('data-huruf', this.setting.JENIS_HURUF, 'bawaan'); atr('data-animasi', this.setting.ANIMASI, 'normal');
     try { tutup = localStorage.getItem('smsp_menu_tutup'); } catch (e) { }
     atr('data-menu-tutup', tutup === 'ya' && ['kiri', 'kanan', '', undefined].indexOf(this.setting.POSISI_MENU) > -1 ? 'ya' : '', '');
+    var mini = null; try { mini = localStorage.getItem('smsp_menu_mini'); } catch (e) { }   // v1.4.5: menu ringkas (ikon saja), pilihan per perangkat
+    atr('data-menu-mini', mini === 'ya' && ['kiri', 'kanan', '', undefined].indexOf(this.setting.POSISI_MENU) > -1 ? 'ya' : '', '');
   },
   setelJam: function (serverNow) { this.selisihJam = (serverNow || Date.now()) - Date.now(); },
   /** Waktu sekarang menurut jam server & zona waktu Pengaturan (benar walau jam perangkat salah) */

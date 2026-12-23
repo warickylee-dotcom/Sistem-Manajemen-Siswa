@@ -264,6 +264,7 @@ function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
   var hitungSudah = function () { sudah = {}; (semuaBaris || rows || []).forEach(function (r) { if (!semuaBaris || r.id_program_penempatan === progDipilih.id) sudah[r.id_orang] = 1; }); };
   hitungSudah();
   var st = { tab: 'pilih', q: '', asal: '', pilih: {} }, daftar = null;
+  var terkunciPpn = !!(Sesi.boot && Sesi.boot.me && Sesi.boot.me.penempatan_terkunci);   // v1.4.5
   var blokPenempatan = '<div class="kartu tipis mb16 pc-tempat" style="box-shadow:none;border:1px solid var(--c-garis)"><b class="kecil baris" style="gap:6px">' + ik('map-pin', 's14') + ' Data penempatan</b>' +
     '<div class="grid g3 mt8" style="gap:12px">' +
     '<div class="isian"><label>Program penempatan <span class="wajib">*</span></label><select class="inp" id="pc-prog">' + semuaProg.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === P.id ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join('') + '</select></div>' +
@@ -277,7 +278,9 @@ function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
   var isi = $('#pc-isi', m.el);
   var hitung = function () { var n = Object.keys(st.pilih).length; $('#pc-n', m.el).textContent = st.tab === 'pilih' ? n + ' dipilih' : ''; $('#pc-ok', m.el).textContent = st.tab === 'pilih' ? (n ? 'Tambahkan ' + n + ' orang' : 'Tambahkan') : 'Simpan orang baru'; };
   var gambarDaftar = function () {
-    var w = $('#pc-daftar', isi); if (!w || !daftar) return;
+    var w = $('#pc-daftar', isi); if (!w) return;
+    if (terkunciPpn && String(st.q || '').trim().length < 3) { w.innerHTML = '<div class="pita-info kecil">' + ik('lock', 's16') + '<span>Ketik minimal 3 huruf nama untuk mencari. Akun Anda dikunci ke program penempatan tertentu, jadi daftar seluruh ' + esc(istilah('SISWA').toLowerCase()) + ' tidak ditampilkan.</span></div>'; return; }   // v1.4.5
+    if (!daftar) return;
     var q = st.q.toLowerCase(), cocok = daftar.filter(function (s) { return (!q || String(s.nama).toLowerCase().indexOf(q) > -1) && (!st.asal || (st.asal === 'latih' ? s.pelatihan : !s.pelatihan)); });
     w.innerHTML = cocok.length ? cocok.slice(0, 300).map(function (s) {
       var ada = sudah[s.id];
@@ -291,8 +294,13 @@ function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
     if (st.tab === 'pilih') {
       isi.innerHTML = '<div class="baris bungkus mb8" style="gap:8px"><input class="inp" id="pc-q" placeholder="Cari nama…" value="' + esc(st.q) + '" style="flex:1;min-width:200px"><div class="segmen" id="pc-asal"><button type="button" data-asal="" class="' + (!st.asal ? 'aktif' : '') + '">Semua</button><button type="button" data-asal="latih" class="' + (st.asal === 'latih' ? 'aktif' : '') + '">Dari pelatihan</button><button type="button" data-asal="tanpa" class="' + (st.asal === 'tanpa' ? 'aktif' : '') + '">Tanpa pelatihan</button></div></div>' +
         '<div id="pc-daftar" style="max-height:48vh;overflow:auto">' + (daftar ? '' : '<div class="sk" style="height:160px"></div>') + '</div>';
+      if (terkunciPpn) {   // v1.4.5: Admin Penempatan yang dikunci mencari lewat nama di server (maks. 15 hasil)
+        $('#pc-q', isi).oninput = debounce(function () { st.q = this.value; var q = st.q.trim(); if (q.length < 3) { daftar = null; gambarDaftar(); return; } Q('pendataan.kandidat', { q: q }, { ttl: 0 }).then(function (d) { if (st.q.trim() === q) { daftar = d; gambarDaftar(); } }, tampilGalat); }, 350);
+        gambarDaftar();
+      } else {
       $('#pc-q', isi).oninput = debounce(function () { st.q = this.value; gambarDaftar(); }, 150);
       if (!daftar) Q('pendataan.kandidat', { q: '' }, { ttl: 0 }).then(function (d) { daftar = d; gambarDaftar(); }, tampilGalat); else gambarDaftar();
+      }
     } else {
       isi.innerHTML = '<div class="pita-info kecil mb16">' + ik('info', 's16') + '<span>Untuk orang yang <b>tidak ikut pelatihan</b>, mis. kandidat dari perusahaan mitra. Ia tercatat di Data ' + esc(istilah('SISWA')) + ' (sumber: Penempatan) dan bisa dilengkapi nanti.</span></div>' +
         '<div class="grid g2" style="gap:12px" data-tanpa-kapital>' +

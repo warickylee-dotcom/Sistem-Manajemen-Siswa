@@ -137,7 +137,7 @@ var F = {
   /** Cek wajib di peramban sebelum kirim */
   cekWajib: function (el, spec) {
     var v = F.baca(el, spec), err = {};
-    spec.forEach(function (s) { if (s.wajib && (s.kondisi ? s.kondisi(v) : true) && (v[s.k] === '' || v[s.k] === undefined || v[s.k] === false)) err[s.k] = 'Wajib diisi.'; if (s.tipe === 'nik' && v[s.k] && v[s.k].length !== 16) err[s.k] = 'NIK harus 16 digit.'; if (s.tipe === 'email' && v[s.k] && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v[s.k])) err[s.k] = 'Format email tidak valid.'; });
+    spec.forEach(function (s) { if (s.wajib && (s.kondisi ? s.kondisi(v) : true) && (s.wajibJika ? s.wajibJika(v) : true) && (v[s.k] === '' || v[s.k] === undefined || v[s.k] === false)) err[s.k] = 'Wajib diisi.'; if (s.tipe === 'nik' && v[s.k] && v[s.k].length !== 16) err[s.k] = 'NIK harus 16 digit.'; if (s.tipe === 'email' && v[s.k] && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v[s.k])) err[s.k] = 'Format email tidak valid.'; });
     if (Object.keys(err).length) { F.galat(el, { message: 'Lengkapi isian yang ditandai.', fields: err }); return null; }
     return v;
   }
