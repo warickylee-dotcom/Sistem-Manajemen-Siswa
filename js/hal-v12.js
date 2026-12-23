@@ -690,10 +690,15 @@ function lembarTesPsi(s, selesai, mode) {
 var LINGKUP_TPL = [['siswa', 'Per siswa'], ['program', 'Per program (daftar peserta)'], ['umum', 'Umum (diisi manual)'], ['tagihan', 'Per invoice / tagihan'], ['instruktur', 'Per instruktur']];
 function bacaBerkasDataUrl(f) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { gagal(new Error('Berkas tidak bisa dibaca.')); }; r.readAsDataURL(f); }); }
 function qrPng(teks, px) {
+  /* v1.4.3: QR untuk template Word/Excel digambar per modul (tajam, tanpa pembulatan) dengan tepi putih 4 modul agar pasti terbaca */
   return new Promise(function (ok) {
-    var svg = qrSvg(teks, px || 240); if (!svg) return ok('');
-    var img = new Image(); img.onload = function () { var c = document.createElement('canvas'); c.width = c.height = px || 240; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); };
-    img.onerror = function () { ok(''); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    try {
+      var q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(teks))); q.make();
+      var n = q.getModuleCount(), m = 4, sel = Math.max(4, Math.floor((px || 240) / (n + 2 * m))), c = document.createElement('canvas'); c.width = c.height = sel * (n + 2 * m);
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+      for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + m) * sel, (r + m) * sel, sel, sel);
+      ok(c.toDataURL('image/png'));
+    } catch (e) { ok(''); }
   });
 }
 function unduhDataUrl(nama, dataUrl) { var a = document.createElement('a'); a.href = dataUrl; a.download = nama; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 100); }
@@ -733,7 +738,7 @@ function formUnggahTpl(t, d, ctx) {
     '<label class="unggah" style="cursor:pointer"><span class="pratinjau">' + ik('file-up') + '</span><span class="tumbuh"><b class="kecil" style="font-size:13px">Word (.docx), Excel (.xlsx), gambar (JPG/PNG), atau PDF</b><br><span class="redup kecil" id="tu-info">Maksimal 10 MB. Gambar & PDF menjadi latar: isian diletakkan di atasnya.</span></span><input type="file" id="tu-berkas" accept=".docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg,.pdf" hidden></label>' +
     '<details open><summary class="tebal kecil">Cara menulis penanda</summary><div class="kecil" style="line-height:1.7;margin-top:6px">Ketik penanda di tempat yang ingin diisi, misalnya <code>{{NAMA}}</code>, <code>{{TTL}}</code>, <code>{{PROGRAM}}</code>, <code>{{PERIODE}}</code>, <code>{{NOMOR}}</code>, <code>{{TANGGAL}}</code>, <code>{{PENANDA_TANGAN}}</code>.<br>' +
       'Pengubah: <code>{{NAMA|kapital}}</code> · <code>{{TANGGAL_LAHIR|tanggal}}</code> · <code>{{BIAYA|rupiah}}</code> · <code>{{BIAYA|terbilang:rupiah}}</code> · <code>{{NILAI|bawaan:-}}</code><br>' +
-      'Gambar (sendirian di satu sel/baris): <code>{{QR}}</code> <code>{{LOGO}}</code> <code>{{TTD}}</code> <code>{{STEMPEL}}</code> <code>{{FOTO}}</code><br>' +
+      'Gambar (sendirian di satu sel/baris): <code>{{QR}}</code> <code>{{LOGO}}</code> <code>{{TTD}}</code> <code>{{STEMPEL}}</code> <code>{{FOTO}}</code>. Besarnya bisa ditulis langsung, mis. <code>{{TTD|45mm}}</code> atau <code>{{LOGO|3cm}}</code>, atau diatur saat membuat dokumen.<br>' +
       'Daftar peserta: di baris tabel pertama peserta tulis <code>{{#PESERTA}}{{NO}}</code> di sel pertama lalu <code>{{NAMA}}</code>, <code>{{NIK_SAMAR}}</code>, dst. di sel lain. Baris itu diulang untuk setiap peserta.<br>' +
       'Penanda yang tidak dikenali sistem (mis. <code>{{NILAI_UJIAN}}</code>) akan diisi manual saat membuat dokumen.</div></details></div>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="tu-ok" disabled>' + ik('upload', 's16') + ' Unggah & pindai</button>' });
@@ -782,18 +787,24 @@ function formAturTpl(t, d, ctx) {
   };
   $('#ta-kunci', m.el).onclick = function () { simpan(true, this); }; $('#ta-draf', m.el).onclick = function () { simpan(false, this); };
 }
+/** v1.4.3: besar gambar di template Word/Excel (mm) — [label, ukuran bawaan] */
+var UKURAN_GBR_TPL = { TTD: ['Tanda tangan', 38.8], STEMPEL: ['Stempel', 31.8], LOGO: ['Logo', 21.2], QR: ['QR', 25.4], FOTO: ['Pas foto', 30] };
 function formBuatTpl(t, d, ctx) {
   var pakai = function (k) { return t.bidang.some(function (b) { return (t.peta[b.kunci] || b.sumber) === k; }); };
+  var gbrDipakai = Object.keys(UKURAN_GBR_TPL).filter(pakai);
   var isian = t.bidang.filter(function (b) { return (t.peta[b.kunci] || b.sumber) === 'isian'; });
   var butuhTtd = ['PENANDA_TANGAN', 'JABATAN', 'TTD', 'STEMPEL'].some(pakai) || (t.elemen || []).some(function (e) { return e.jenis === 'ttd' || e.jenis === 'stempel'; }), butuhProg = (t.lingkup === 'siswa' || t.lingkup === 'instruktur') && d.sumber.some(function (s) { return s.lingkup === 'program' && pakai(s.kunci); });
   var m = Modal.buka({ judul: 'Buat dokumen: ' + t.nama, lebar: 'sangat-lebar', isi: '<div class="kolom jarak-16">' +
     (t.lingkup === 'umum' ? '' : '<div><b class="kecil">' + ({ program: 'Pilih program', tagihan: 'Pilih invoice', instruktur: 'Pilih instruktur' }[t.lingkup] || 'Pilih siswa') + ' <span class="redup">(maks. 50)</span></b><div class="baris mt8" style="gap:8px;flex-wrap:wrap"><select class="inp kecil" id="tb-prog" style="max-width:340px"><option value="">Memuat…</option></select>' + (t.lingkup === 'siswa' || t.lingkup === 'tagihan' || t.lingkup === 'instruktur' ? '<input class="inp kecil" id="tb-cari" placeholder="Cari nama…" style="max-width:220px">' : '') + '</div><div id="tb-subjek" class="daftar-cek mt8"></div><div class="redup kecil mt8" id="tb-jml"></div></div>') +
     (isian.length ? '<div><b class="kecil">Isian manual</b><div class="grid g2 mt8" style="gap:10px">' + isian.map(function (b) { return '<div class="isian"><label>' + esc(b.kunci.replace(/_/g, ' ').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</label><input class="inp" data-isian="' + esc(b.kunci) + '"></div>'; }).join('') + '</div><div class="redup kecil mt8">Nilai yang sama dipakai untuk semua dokumen yang dibuat sekarang.</div></div>' : '') +
     (butuhTtd ? '<div class="isian"><label>Penanda tangan</label><select class="inp" id="tb-ttd"><option value="">Memuat…</option></select></div>' : '') +
+    (t.engine !== 'latar' && gbrDipakai.length ? '<div><b class="kecil">Besar gambar (mm)</b> <span class="redup kecil">Kosongkan = ' + (t.engine === 'sheets' ? 'ukuran asli gambar' : 'ukuran bawaan') + '. Ukuran ini disimpan untuk template ini.</span><div class="baris bungkus mt8" style="gap:10px">' +
+      gbrDipakai.map(function (k) { return '<label class="isian" style="width:118px;margin:0"><span class="kecil">' + UKURAN_GBR_TPL[k][0] + '</span><input class="inp kecil" type="number" min="5" max="200" step="0.5" data-ukg="' + k + '" value="' + esc((t.ukuran_gambar || {})[k] || '') + '" placeholder="' + (t.engine === 'sheets' ? 'asli' : UKURAN_GBR_TPL[k][1]) + '"></label>'; }).join('') + '</div></div>' : '') +
     '<div class="grid g2" style="gap:12px"><div class="isian"><label>Hasil</label><select class="inp" id="tb-keluaran">' + opsiKeluaranTpl(t).map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === t.keluaran ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
     (t.lingkup === 'umum' ? '' : '<label class="cek" style="align-self:end"><input type="checkbox" id="tb-gabung"> Gabungkan menjadi satu berkas</label>') + '</div>' +
     '<div id="tb-hasil"></div></div>',
     kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-emas" id="tb-ok">' + ik('wand-sparkles', 's16') + ' Buat dokumen</button>' });
+  var ukuranGbrDipilih = function () { if (t.engine === 'latar' || !gbrDipakai.length) return undefined; var o = {}; $$('[data-ukg]', m.el).forEach(function (x) { o[x.getAttribute('data-ukg')] = Number(x.value) || 0; }); return o; };
   var pilih = new Set(), daftarSubjek = [];
   var gambarSubjek = function () {
     var w = $('#tb-subjek', m.el); if (!w) return; var q = ($('#tb-cari', m.el) || {}).value || '';
@@ -836,7 +847,8 @@ function formBuatTpl(t, d, ctx) {
         return Promise.all(pakai('QR') ? r.dokumen.map(function (x) { return qrPng(urlVerifikasi(x.kode)); }) : []).then(function (qr) {
           var mapQr = {}; r.dokumen.forEach(function (x, i) { if (qr[i]) mapQr[x.id] = qr[i]; });
           var progEl = $('#tb-prog', m.el);
-          return T('tdok.buat', { id: t.id, ids_terbit: r.dokumen.map(function (x) { return x.id; }), qr: mapQr, isian: nilai, gabung: gabung, keluaran: $('#tb-keluaran', m.el).value, id_penanda_tangan: butuhTtd ? $('#tb-ttd', m.el).value : '', id_program: butuhProg && progEl ? progEl.value : '' }, { batasMs: 330000 });
+          return T('tdok.buat', { id: t.id, ids_terbit: r.dokumen.map(function (x) { return x.id; }), qr: mapQr, isian: nilai, gabung: gabung, keluaran: $('#tb-keluaran', m.el).value, id_penanda_tangan: butuhTtd ? $('#tb-ttd', m.el).value : '', id_program: butuhProg && progEl ? progEl.value : '',
+            ukuran: ukuranGbrDipilih(), basis: location.origin + location.pathname }, { batasMs: 330000 });
         });
       }).then(function (h) {
         hasil.innerHTML = '<div class="pita-sukses kecil mb8">' + ik('circle-check', 's16') + ' <span>' + h.berkas.length + ' berkas siap diunduh.</span></div><div class="kolom" style="gap:6px">' + h.berkas.map(function (b) { return '<div class="baris antara kartu tipis" style="box-shadow:none;border:1px solid var(--c-garis);padding:8px 12px"><span class="potong">' + esc(b.judul) + (b.nomor ? ' <span class="redup kecil">' + esc(b.nomor) + '</span>' : '') + '</span><button class="btn btn-garis kecil" data-unduh-tb="' + b.id_berkas + '">' + ik('download', 's14') + ' ' + h.keluaran.toUpperCase() + '</button></div>'; }).join('') + '</div>';

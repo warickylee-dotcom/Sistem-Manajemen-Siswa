@@ -803,6 +803,8 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 
 /* ===== v1.4.2 — tampilan cetak: besar logo & tanda tangan, huruf, warna ===== */
 .cetak-area [data-titik-stempel] img, .cetak-area img.ttd-gbr { transform: scale(var(--skala-ttd, 1)); transform-origin: center; }
+.cetak-area img.logo-dok { transform: scale(var(--skala-logo, 1)); transform-origin: center; }   /* v1.4.3: logo di desain & template gambar */
+.cg-ttd b { font-variant-numeric: tabular-nums; min-width: 38px; } .cg-ttd input { accent-color: var(--c-aksen); }
 .cetak-area.dok-huruf .lembar, .cetak-area.dok-huruf .lembar *:not(svg):not(svg *) { font-family: var(--dok-huruf) !important; }
 .cetak-gaya { margin: 8px 16px 0; padding: 12px 14px; border-radius: 14px; background: var(--c-kartu, #fff); border: 1px solid var(--c-garis); box-shadow: 0 8px 24px rgba(15, 23, 42, .08); display: grid; gap: 10px; }
 .cetak-gaya[hidden] { display: none !important; }

@@ -373,8 +373,8 @@ function htmlElemenLatar(e, i, nilai, g, editor) {
     return '<div class="' + kls + '"' + atr + ' style="' + gaya + 'font-size:' + (e.ukuran || 12) + 'pt;line-height:1.25;color:' + esc(e.warna || '#111') + ';text-align:' + (e.rata || 'left') + ';font-weight:' + (e.tebal ? 700 : 400) + ';white-space:pre-wrap;' + (e.huruf ? 'font-family:\'' + esc(e.huruf) + '\';' : '') + '">' + esc(t || (editor ? 'Teks kosong' : '')) + '</div>';
   }
   var tinggi = e.jenis === 'qr' ? e.w : e.jenis === 'foto' ? e.w * 4 / 3 : 0, isi = '';
-  if (e.jenis === 'qr') isi = g && g.qr ? g.qr.replace('<svg', '<svg style="width:100%;height:100%;display:block"') : '';
-  else { var id = g && g[e.jenis]; if (id) isi = '<img alt="" data-berkas="' + esc(id) + '" style="width:100%;' + (tinggi ? 'height:100%;object-fit:cover' : 'height:auto') + ';display:block">'; }
+  if (e.jenis === 'qr') isi = g && g.qr ? (g.qr.indexOf('data-qr-tepi') > -1 ? g.qr : g.qr.replace('<svg', '<svg style="width:100%;height:100%;display:block"')) : '';   // v1.4.3: QR bertepi putih
+  else { var id = g && g[e.jenis]; if (id) isi = '<img alt=""' + (e.jenis === 'ttd' ? ' class="ttd-gbr"' : e.jenis === 'logo' ? ' class="logo-dok"' : '') + ' data-berkas="' + esc(id) + '" style="width:100%;' + (tinggi ? 'height:100%;object-fit:cover' : 'height:auto') + ';display:block">'; }   // v1.4.3: tanda tangan & logo ikut pengatur besar
   if (!isi && editor) isi = '<div style="border:1.5px dashed #2563EB;border-radius:6px;background:rgba(37,99,235,.06);color:#1D4ED8;font:600 9pt var(--f-isi);display:flex;align-items:center;justify-content:center;height:' + (tinggi ? '100%' : (e.w * .45) + 'mm') + '">' + esc((JENIS_EL_LATAR.filter(function (x) { return x[0] === e.jenis; })[0] || [0, e.jenis])[1]) + '</div>';
   return '<div class="' + kls + '"' + atr + ' style="' + gaya + (tinggi ? 'height:' + tinggi + 'mm;' : '') + '">' + isi + '</div>';
 }
@@ -491,7 +491,7 @@ function buatLatarTpl(t, o, btn, hasil, m) {
       m.tutup(); Data.setelahTulis();
       var info = { kertas: KERTAS[h.kertas] ? h.kertas : 'A4', orientasi: h.orientasi, id_latar: h.latar };
       Cetak.buka({ judul: t.nama, opsi: { kertas: info.kertas, orientasi: info.orientasi, margin: 'Tanpa' }, tanpaPas: true, halaman: function () {
-        return h.dokumen.map(function (dk) { return { isi: htmlHalamanLatar(info, h.elemen, dk.nilai, Object.assign({ qr: qrSvg(urlVerifikasi(dk.kode), 240) }, dk.gambar)) }; });
+        return h.dokumen.map(function (dk) { return { isi: htmlHalamanLatar(info, h.elemen, dk.nilai, Object.assign({ qr: qrSvgTepi(urlVerifikasi(dk.kode), 240) }, dk.gambar)) }; });
       } });
     }, function (er) { hasil.innerHTML = '<div class="galat-pil">' + ik('circle-alert') + esc(er.message) + '</div>'; });
   });
@@ -1062,7 +1062,7 @@ function halamanPaketV13(pilih, p, aktif, h, o) {
     var info = { kertas: KERTAS[f.kertas] ? f.kertas : 'A4', orientasi: f.orientasi, id_latar: f.latar }, u = ukuranLatar(info), ui = o.ukuranIsi ? o.ukuranIsi(f.orientasi) : o, sk = Math.min(1, ui.lebarIsi / u.w, ui.tinggiIsi / u.h);
     f.dokumen.forEach(function (dk) {
       var nm = f.perOrang ? String(dk.judul || '').replace(/^.* - /, '') : '';
-      hal.push({ isi: tandaPdf(f.tpl.nama + (nm ? ' ' + nm : ''), nm) + '<div style="width:' + u.w + 'mm;height:' + u.h + 'mm;transform:scale(' + sk.toFixed(4) + ');transform-origin:top left">' + htmlHalamanLatar(info, f.elemen, dk.nilai, Object.assign({ qr: qrSvg(urlVerifikasi(dk.kode), 240) }, dk.gambar)) + '</div>', orientasi: f.orientasi });
+      hal.push({ isi: tandaPdf(f.tpl.nama + (nm ? ' ' + nm : ''), nm) + '<div style="width:' + u.w + 'mm;height:' + u.h + 'mm;transform:scale(' + sk.toFixed(4) + ');transform-origin:top left">' + htmlHalamanLatar(info, f.elemen, dk.nilai, Object.assign({ qr: qrSvgTepi(urlVerifikasi(dk.kode), 240) }, dk.gambar)) + '</div>', orientasi: f.orientasi });
     });
   }
   return hal;

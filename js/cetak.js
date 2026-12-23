@@ -121,7 +121,7 @@ function halamanDesain(d, c, opsi) {
     var at = ' class="srt-el' + (opsi.pilih === i ? ' dipilih' : '') + '"' + (opsi.editor ? ' data-el="' + i + '"' : '');
     var huruf = FONT_SERTIFIKAT.indexOf(e.huruf) > -1 ? e.huruf : 'Plus Jakarta Sans', warna = /^#[0-9a-f]{3,8}$/i.test(e.warna || '') ? e.warna : '#111827';
     var tulis = 'font-family:\'' + huruf + '\',serif;font-size:' + (Number(e.ukuran) || 12) + 'pt;font-weight:' + (e.tebal ? 700 : 400) + ';font-style:' + (e.miring ? 'italic' : 'normal') + ';color:' + warna + ';text-align:' + (['left', 'center', 'right'].indexOf(e.rata) > -1 ? e.rata : 'center') + ';';
-    if (e.jenis === 'qr') h += '<div' + at + ' style="' + gaya + '">' + qrSvg(urlVerifikasi(c.qr || 'S.CONTOH.0'), 240).replace('<svg', '<svg style="width:100%;height:auto;display:block"') + '</div>';
+    if (e.jenis === 'qr') h += '<div' + at + ' style="' + gaya + '">' + qrSvgTepi(urlVerifikasi(c.qr || 'S.CONTOH.0'), 240) + '</div>';
     else if (e.jenis === 'stempel') { var sid = t.id_berkas_stempel, sd = t.stempel_data; if (sid || sd || opsi.editor) h += '<div' + at + ' style="' + gaya + '">' + (sid ? '<img alt="" data-berkas="' + esc(sid) + '" style="width:100%;display:block">' : sd ? '<img alt="" src="' + sd + '" style="width:100%;display:block">' : '<div class="srt-contoh bulat">Stempel</div>') + '</div>'; }
     else if (e.jenis === 'ttd') {
       var tg = Math.max(8, Math.min(60, Number(e.tinggi) || 20));   // v1.4.2: tinggi gambar tanda tangan (mm), bawaan 20
@@ -129,7 +129,7 @@ function halamanDesain(d, c, opsi) {
       h += '<div' + at + ' style="' + gaya + tulis + 'line-height:1.25"><div style="height:' + (tg + 1) + 'mm;display:flex;align-items:flex-end;justify-content:center">' + gt + '</div><b><u>' + esc(t.nama || App.set('DIREKTUR') || '(.................................)') + '</u></b><br>' + esc(t.jabatan || 'Pimpinan') + '</div>';
     }
     else if (e.jenis === 'logo') {   // v1.4.2: logo di desain (besarnya = lebar elemen)
-      var lg = e.sumber && e.sumber !== 'LOGO' ? '<img alt="" data-berkas="' + esc(e.sumber) + '" style="width:100%;display:block">' : '<img alt="" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="width:100%;display:block">';
+      var lg = e.sumber && e.sumber !== 'LOGO' ? '<img alt="" class="logo-dok" data-berkas="' + esc(e.sumber) + '" style="width:100%;display:block">' : '<img alt="" class="logo-dok" src="assets/logo.png"' + (App.set('LOGO') ? ' data-berkas="' + esc(App.set('LOGO')) + '"' : '') + ' style="width:100%;display:block">';
       h += '<div' + at + ' style="' + gaya + '">' + lg + '</div>';
     }
     else if (e.jenis === 'foto') h += '<div' + at + ' style="' + gaya + 'aspect-ratio:3/4;overflow:hidden">' + (c.foto ? '<img alt="" data-berkas="' + esc(c.foto) + '" style="width:100%;height:100%;object-fit:cover;display:block">' : '<div class="srt-contoh" style="height:100%">Pas foto</div>') + '</div>';
@@ -143,7 +143,7 @@ function halamanSertifikatBawaan(c, st) {
     '<div style="font:800 34pt \'Plus Jakarta Sans\',serif;color:#14213D;letter-spacing:3pt;margin-top:10pt">SERTIFIKAT</div><div style="font-size:10pt">Nomor: ' + esc(c.nomor) + '</div>' +
     '<div style="margin-top:14pt;font-size:11pt">Diberikan kepada</div><div style="font:700 26pt \'Plus Jakarta Sans\';color:#14213D;margin:6pt 0;border-bottom:1.5pt solid #C9A24B;display:inline-block;padding:0 24pt 4pt">' + esc(c.nama) + '</div>' +
     '<div style="font-size:11pt;line-height:1.6;max-width:200mm;margin:6pt auto 0">telah mengikuti dan menyelesaikan pelatihan <b>' + esc(c.program) + '</b> (' + esc(c.kejuruan || '') + ') selama <b>' + (c.jp || '–') + ' Jam Pelatihan</b>,<br>pada ' + fTgl(c.mulai) + ' s.d. ' + fTgl(c.selesai) + (c.lokasi ? ' di ' + esc(c.lokasi) : '') + '.</div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14pt;padding:0 10mm"><div style="text-align:left;font-size:8pt">' + qrSvg(urlVerifikasi(c.qr), 80) + '<div>Pindai untuk memeriksa keaslian</div></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14pt;padding:0 10mm"><div style="text-align:left;font-size:8pt">' + qrSvgTepiPx(urlVerifikasi(c.qr), 80) + '<div>Pindai untuk memeriksa keaslian</div></div>' +
     blokTandaTangan(st, { atas: esc(kotaSurat()) + (kotaSurat() ? ', ' : '') + fTgl(c.tanggal_terbit) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')) }) + '</div></div>';
 }
 function catatTtdDesain(desain, daftar, judul) {
@@ -187,7 +187,7 @@ function halamanSurat(s, st) {
     baris('Nama', '<b>' + esc(sw.nama) + '</b>') + baris('NIK', esc(sw.nik || '–')) + baris('Tempat, tanggal lahir', esc(sw.tempat_lahir || '–') + ', ' + fTgl(sw.tanggal_lahir)) + baris('Jenis kelamin', esc(sw.jenis_kelamin || '–')) + baris('Alamat', esc(sw.alamat || '–')) + '</tbody></table>' +
     '<p style="margin:0 0 8pt">' + kalimatStatusSurat(s) + '</p>' +
     '<p style="margin:0 0 8pt">Surat keterangan ini dibuat ' + (s.keperluan ? 'untuk keperluan <b>' + esc(s.keperluan) + '</b>' : 'untuk dipergunakan sebagaimana mestinya') + '. Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p></div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18pt"><div style="font-size:8pt;text-align:center">' + qrSvg(urlVerifikasi(s.qr), 84) + '<div>Pindai untuk memeriksa keaslian</div></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18pt"><div style="font-size:8pt;text-align:center">' + qrSvgTepiPx(urlVerifikasi(s.qr), 84) + '<div>Pindai untuk memeriksa keaslian</div></div>' +
     blokTandaTangan({ ttd: t && t.id_berkas_ttd !== undefined ? t : null }, { atas: esc(kotaSurat()) + (kotaSurat() ? ', ' : '') + fTgl(s.tanggal_surat) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')), nama: info && info.nama, jabatan: info && info.jabatan, ukuran: '11pt' }) + '</div>';
 }
 function cetakSurat(daftar) {
@@ -221,7 +221,7 @@ function cetakKwitansi(t, b) {
     var sisa = Number(t.total) - t.pembayaran.filter(function (x) { return Number(x.pembayaran_ke) <= Number(b.pembayaran_ke); }).reduce(function (s, x) { return s + Number(x.jumlah); }, 0);
     var isi = kopSurat('', 'tagihan') + '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font:800 20pt \'Plus Jakarta Sans\';color:#14213D;letter-spacing:1pt">KWITANSI</div><div style="text-align:right;font-size:10pt">No. <b>' + esc(b.no_kwitansi) + '</b><br>' + fTgl(b.tanggal_bayar) + '</div></div>' +
       '<table style="margin-top:10pt;border:0;font-size:11pt"><tbody>' + [['Telah terima dari', esc(t.nama_siswa)], ['Uang sejumlah', '<b style="font-size:13pt">' + fRp(b.jumlah) + '</b>'], ['Terbilang', '<i>' + esc(terbilang(b.jumlah)) + '</i>'], ['Untuk pembayaran', 'Invoice ' + esc(t.nomor) + ' — ' + esc(t.nama_pelatihan || t.jenis) + ' (pembayaran ke-' + b.pembayaran_ke + ')'], ['Metode', esc(b.metode)], ['Sisa tagihan', fRp(Math.max(0, sisa))]].map(function (r) { return '<tr><td style="border:0;padding:4pt 8pt 4pt 0;width:4.2cm;color:#4B5563">' + r[0] + '</td><td style="border:0;border-bottom:1px dotted #9CA3AF;padding:4pt 0">' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
-      '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:16pt"><div style="font-size:8pt;text-align:center">' + qrSvg(urlVerifikasi(b.qr || (b.no_kwitansi + '.' + b.kode_verifikasi)), 84) + '<div>Pindai untuk verifikasi</div></div><div style="text-align:center;min-width:5.5cm;font-size:10.5pt">Penerima<div style="height:1.8cm"></div><b><u>' + esc(b.nama_penerima) + '</u></b><br>' + esc(App.set('NAMA_PERUSAHAAN')) + '</div></div>';
+      '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:16pt"><div style="font-size:8pt;text-align:center">' + qrSvgTepiPx(urlVerifikasi(b.qr || (b.no_kwitansi + '.' + b.kode_verifikasi)), 84) + '<div>Pindai untuk verifikasi</div></div><div style="text-align:center;min-width:5.5cm;font-size:10.5pt">Penerima<div style="height:1.8cm"></div><b><u>' + esc(b.nama_penerima) + '</u></b><br>' + esc(App.set('NAMA_PERUSAHAAN')) + '</div></div>';
     return [isi + '<div style="border-top:1.5pt dashed #9CA3AF;margin:14mm 0 10mm;text-align:center;font-size:8pt;color:#9CA3AF">potong di sini · salinan arsip</div>' + isi];
   } });
 }

@@ -200,7 +200,7 @@ function siapkanBerkas(file, jenis) {
         var png = p.png && file.type === 'image/png';
         if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); }
         g.drawImage(img, 0, 0, cw, ch);
-        var pangkas = /^(Logo |Stempel$)/.test(jenis) ? pangkasTepi(c) : null;   // v1.3.0: ruang kosong & latar transparan di sekeliling logo dibuang
+        var pangkas = /^(Logo |Stempel$|Tanda tangan$)/.test(jenis) ? pangkasTepi(c) : null;   // v1.3.0: ruang kosong & latar transparan di sekeliling logo dibuang (v1.4.3: juga tanda tangan)
         if (pangkas) {
           c = pangkas; w = Math.round(c.width / skala); h = Math.round(c.height / skala);
           if (p.saran[0] || p.saran[1]) { var cs = (!p.saran[0] || w >= p.saran[0]) && (!p.saran[1] || h >= p.saran[1]), cm = (!p.min[0] || w >= p.min[0]) && (!p.min[1] || h >= p.min[1]); mutu = cs ? 'Bagus' : cm ? 'Cukup' : 'Terlalu kecil'; }
@@ -424,6 +424,7 @@ var Cetak = {
       (o.kunciKertas ? '' : '<select class="inp kecil" data-o="kertas">' + Object.keys(KERTAS).map(function (k) { return '<option' + (k === st.kertas ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
       '<select class="inp kecil" data-o="orientasi"><option value="portrait"' + (st.orientasi === 'portrait' ? ' selected' : '') + '>Portrait</option><option value="landscape"' + (st.orientasi === 'landscape' ? ' selected' : '') + '>Landscape</option></select>' +
       '<select class="inp kecil" data-o="margin">' + Object.keys(MARGIN).map(function (k) { return '<option' + (k === st.margin ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>') + (o.alat || '') +
+      '<span class="baris kecil cg-ttd" data-ukuran-ttd hidden title="Besar tanda tangan">' + ik('pen-line', 's14') + '<input type="range" min="30" max="300" step="5" data-g="ttd" aria-label="Besar tanda tangan" value="' + Math.round((Number(st.gaya.ttd) || 1) * 100) + '" style="width:90px"><b data-gv="ttd">' + Math.round((Number(st.gaya.ttd) || 1) * 100) + '%</b></span>' +
       (bisaTtd ? '<select class="inp kecil" data-o="idTtd" title="Penanda tangan"><option value="">' + (bolehStempel ? 'Tanpa tanda tangan' : 'Penanda tangan bawaan dokumen') + '</option></select>' + (bolehStempel ? '<label class="cek kecil" title="Stempel"><input type="checkbox" data-o="stempel"' + (st.stempel ? ' checked' : '') + '> Stempel</label>' + pilihStempelCetak() : '') + '<span class="baris kecil" data-ukuran-stempel hidden><input type="range" min="20" max="55" step="1" data-o="stempelW" aria-label="Ukuran stempel" style="width:90px"></span>' : '') +
       (o.xlsx ? '<button class="btn btn-garis kecil" data-x="xlsx">' + ik('file-spreadsheet') + ' Excel</button>' : '') +
       (o.pdf ? '<button class="btn btn-garis kecil" data-x="pdf" title="PDF dengan penanda (bookmark) per bagian">' + ik('download') + ' Unduh PDF</button>' + (o.pdf.zip ? '<button class="btn btn-garis kecil" data-x="zip" title="Satu PDF untuk setiap orang, dikemas dalam ZIP">' + ik('folder-down') + ' ZIP per orang</button>' : '') : '') +
@@ -488,6 +489,7 @@ var Cetak = {
       $('.cetak-area', el).innerHTML = hal.map(function (x, i) { var or = x.orientasi || st.orientasi, d = dimensi(or); return '<div class="lembar" data-or="' + or + '" data-h="' + d.h + '" style="width:' + d.w + 'mm;height:' + d.h + 'mm;padding:' + m + 'mm;--mlb:' + m + 'mm"><div class="lembar-isi">' + x.isi + '</div>' + (o.tanpaKaki ? '' : '<div class="kaki-cetak" style="padding:0 ' + m + 'mm">' + kakiCetak(i + 1, hal.length) + '</div>') + '</div>'; }).join('');
       $('[data-info]', el).textContent = hal.length + ' halaman' + (campur ? ' · portrait & landscape' : '');
       terapkanGayaCetak($('.cetak-area', el), st.gaya);
+      var ukTtd = $('[data-ukuran-ttd]', el); if (ukTtd) ukTtd.hidden = !$('.cetak-area [data-titik-stempel] img, .cetak-area img.ttd-gbr', el);   // v1.4.3
       Berkas.pasang(el);
       if (!o.tanpaPas) { pasLembar(el, h, m); $$('.lembar img', el).forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { pasLembar(el, h, m); geserTitik(); }, { once: true }); }); }
       pasangTtdLepas();
@@ -505,7 +507,7 @@ var Cetak = {
       var g = st.gaya, pct = function (v) { return Math.round((Number(v) || 1) * 100); };
       var geser = function (k, label, nilai, min, max) { return '<label class="cg-isian"><span>' + label + ' <b data-gv="' + k + '">' + nilai + (k === 'stempel' ? ' mm' : '%') + '</b></span><input type="range" data-g="' + k + '" min="' + min + '" max="' + max + '" step="' + (k === 'stempel' ? 1 : 5) + '" value="' + nilai + '"></label>'; };
       var adaStempel = bisaTtd && bolehStempel && st.stempel && st.ttd && st.stempelBerkas;
-      p.innerHTML = '<div class="cg-baris">' + geser('logo', 'Besar logo', pct(g.logo), 50, 200) + geser('ttd', 'Besar tanda tangan', pct(g.ttd), 50, 200) +
+      p.innerHTML = '<div class="cg-baris">' + geser('logo', 'Besar logo', pct(g.logo), 30, 300) + geser('ttd', 'Besar tanda tangan', pct(g.ttd), 30, 300) +
         (adaStempel ? geser('stempel', 'Besar stempel', posisi().w, 20, 55) : '') +
         '<label class="cg-isian"><span>Jenis huruf</span><select class="inp kecil" data-g="huruf"><option value="">Bawaan dokumen</option>' + FONT_DOKUMEN.map(function (f) { return '<option' + (f === g.huruf ? ' selected' : '') + ' style="font-family:\'' + f + '\'">' + f + '</option>'; }).join('') + '</select></label>' +
         '<label class="cg-isian"><span>Warna tulisan</span><span class="baris" style="gap:6px"><input type="color" data-g="warna" value="' + (g.warna || '#111827') + '"><label class="cek kecil"><input type="checkbox" data-g="warnaAsli"' + (g.warna ? '' : ' checked') + '> Bawaan</label></span></label></div>' +
@@ -516,7 +518,7 @@ var Cetak = {
     el.addEventListener('input', function (e) {
       var k = e.target.getAttribute('data-g'); if (!k) return;
       var lbl = $('[data-gv="' + k + '"]', el);
-      if (k === 'logo' || k === 'ttd') { st.gaya[k] = Number(e.target.value) / 100; if (lbl) lbl.textContent = e.target.value + '%'; terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
+      if (k === 'logo' || k === 'ttd') { st.gaya[k] = Number(e.target.value) / 100; $$('[data-g="' + k + '"]', el).forEach(function (x) { if (x !== e.target) x.value = e.target.value; }); $$('[data-gv="' + k + '"]', el).forEach(function (x) { x.textContent = e.target.value + '%'; }); terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
       else if (k === 'stempel') { if (lbl) lbl.textContent = e.target.value + ' mm'; var ps = posisi(); st.posStempel = { x: ps.x, y: ps.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (x) { x.style.width = e.target.value + 'mm'; }); var us = $('[data-o=stempelW]', el); if (us) us.value = e.target.value; simpanPosisi(); }
       else if (k === 'warna') { st.gaya.warna = e.target.value; var c = $('[data-g=warnaAsli]', el); if (c) c.checked = false; terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
     });
@@ -599,7 +601,7 @@ var Cetak = {
       if (!seret) return; seret.im.classList.remove('diseret'); seret = null; if (st.posStempel) simpanPosisi(); });
     el.addEventListener('input', function (e) { if (e.target.getAttribute('data-o') === 'stempelW') { var p = posisi(); st.posStempel = { x: p.x, y: p.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (s) { s.style.width = e.target.value + 'mm'; }); simpanPosisi(); } });
     el.addEventListener('change', function (e) {
-      if (e.target.closest('.cetak-gaya')) return;   // v1.4.2: panel Tampilan punya penangan sendiri
+      if (e.target.closest('.cetak-gaya') || e.target.hasAttribute('data-g')) return;   // v1.4.2: panel Tampilan punya penangan sendiri
       var k = e.target.getAttribute('data-o'); if (k === 'stempelW') return;
       if (k === 'stempel') { st.stempel = e.target.checked; gambar(); return; }   // v1.4.0: gambar ulang agar izin stempel ikut diperiksa
       if (k === 'idStempel') { st.idStempel = e.target.value; gambar(); return; }
@@ -716,3 +718,17 @@ function seimbangLogo(im) {
 document.addEventListener('load', function (e) { var t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-seimbang')) seimbangLogo(t); }, true);
 /** QR sebagai SVG (pustaka kecil di qr.js) */
 function qrSvg(teks, ukuran) { try { return QR.svg(teks, ukuran || 96); } catch (e) { return ''; } }
+/** v1.4.3: QR untuk sertifikat & dokumen — tepi putih 4 modul (standar QR) agar pasti terbaca walau di atas gambar latar.
+ *  Besar kode yang tampil tetap sama: tepi tambahan melebar ke luar kotaknya. */
+function qrSvgTepi(teks, ukuran) {
+  try {
+    var q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(teks))); q.make();
+    var n = q.getModuleCount(), m = 4, c = Math.max(2, Math.floor((ukuran || 240) / (n + 2))), skala = (n + 2 * m) / (n + 2) * 100, geser = (m - 1) / (n + 2) * 100;
+    return q.createSvgTag(c, c * m).replace('<svg', '<svg data-qr-tepi shape-rendering="crispEdges" style="width:' + skala.toFixed(3) + '%;height:auto;display:block;max-width:none;margin:-' + geser.toFixed(3) + '%;-webkit-print-color-adjust:exact;print-color-adjust:exact"');
+  } catch (e) { return ''; }
+}
+/** Varian berukuran tetap (px) untuk QR di dalam baris teks (sertifikat bawaan, surat, kwitansi). Ukuran tampil = ukuran lama. */
+function qrSvgTepiPx(teks, ukuran) {
+  try { var q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(teks))); q.make(); var n = q.getModuleCount(), w = Math.max(2, Math.floor((ukuran || 96) / (n + 2))) * (n + 2);
+    return '<span style="display:inline-block;width:' + w + 'px;height:' + w + 'px;vertical-align:top;line-height:0">' + qrSvgTepi(teks, ukuran) + '</span>'; } catch (e) { return qrSvg(teks, ukuran); }
+}
