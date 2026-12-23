@@ -50,6 +50,7 @@ function loginLangkah(l, s, br) {
     '<div class="baris antara"><span></span><a href="#" id="lg-lupa" class="tebal kecil">Lupa password?</a></div><div id="lg-galat"></div>' +
     '<button class="btn btn-navy blok" style="height:48px' + (s.LOGIN_WARNA_TOMBOL ? ';background:' + esc(s.LOGIN_WARNA_TOMBOL) : '') + '">Masuk</button></form>' +
     (s.GOOGLE_CLIENT_ID ? '<div class="pemisah">atau masuk dengan</div><div id="g-tombol" class="baris" style="justify-content:center;min-height:44px"></div>' : '') +
+    (typeof tombolPasangApp === 'function' && tombolPasangApp() ? '<button type="button" class="btn btn-garis blok mt16" data-pasang-app>' + ik('download', 's16') + ' Pasang aplikasi di HP</button>' : '') +   /* v1.4.4 */
     '<p class="kecil redup tengah" style="margin:24px 0 0"><a href="tentang.html">Tentang aplikasi</a> · <a href="privasi.html">Kebijakan privasi</a></p>';
   if (l === 'otp') return merek + '<h2>Verifikasi Kode</h2><p class="redup">Masukkan 6 digit kode yang dikirim ke <b id="otp-email"></b></p><form id="f-otp" class="kolom jarak-16 mt16"><div class="otp" id="login-otp">' + '<input inputmode="numeric" maxlength="1" aria-label="Digit">'.repeat(6) + '</div><div id="lg-galat"></div>' +
     '<button class="btn btn-navy blok" style="height:48px"' + tombolWarna + '>Verifikasi</button><button type="button" class="btn btn-hantu" id="otp-ulang" disabled>Kirim ulang dalam <span>60</span> dtk</button><a href="#" id="kembali-masuk" class="kecil tengah">← Kembali ke halaman masuk</a></form>';

@@ -142,6 +142,7 @@ select.inp { appearance: none; padding-right: 40px; background-image: url("data:
 .sb-kartu b { display: block; font: 700 13px/17px var(--f-judul); } .sb-kartu span { font-size: 11.5px; line-height: 15px; color: rgba(255, 255, 255, .7); }
 .sb-keluar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 12px; color: #fff; font: 600 13.5px var(--f-isi); letter-spacing: .1px; text-transform: capitalize; background: none; border: 0; cursor: pointer; width: 100%; }
 .sb-keluar .ik { color: #FCA5A5; } .sb-keluar:hover { background: rgba(255, 255, 255, .07); }
+.sb-pasang .ik { color: #FCD34D; }   /* v1.4.4 */
 .atas { display: flex; align-items: center; gap: 16px; min-height: 56px; margin-bottom: 20px; }
 .atas .judul h2 { font-size: 22px; line-height: 28px; } .atas .judul small { color: var(--c-redup); }
 .atas .cari-global { flex: 0 1 360px; margin: 0 auto; } .atas .cari-global .inp { background: var(--c-kartu); box-shadow: var(--bayang); height: 40px; }

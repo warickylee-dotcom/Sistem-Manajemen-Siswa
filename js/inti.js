@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.4.3';
+var VERSI_APP = '1.4.4';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -202,6 +202,13 @@ function sesudahOtomatis(action) {
     return d.length ? d.map(function (x) { return [x[0], x[1] || {}]; }) : null;
   } catch (e) { return null; }
 }
+/** v1.4.4: server belum mengenal fitur baru = backend Apps Script tertinggal dari tampilan → pesan yang menjelaskan cara memperbaruinya */
+function pesanAksiBaru(m) {
+  if (!/^Aksi ".+" tidak dikenal\.?$/.test(String(m || ''))) return m;
+  var vs = (typeof API !== 'undefined' && API.versiServer) || '';
+  return 'Fitur ini belum ada di backend Apps Script' + (vs && vs !== VERSI_APP ? ' (backend masih v' + vs + ', tampilan sudah v' + VERSI_APP + ')' : '') +
+    '. Perbarui berkas backend, lalu Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy. Tidak ada data yang diubah.';
+}
 var API = {
   token: '', putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
@@ -221,7 +228,7 @@ var API = {
       if (!res.ok) {
         var er = res.error || {};
         if (er.code === 'AUTH_REQUIRED' && !/^auth\.(login|otp)/.test(action)) Sesi.berakhir(er.message);
-        throw new ApiError(er.code, er.message, er.fields);
+        throw new ApiError(er.code, pesanAksiBaru(er.message), er.fields);
       }
       if (!BACA[action] && action !== 'batch') Data.setelahTulis(o.sesudah, res.sesudah);
       if (idVersi) delete VersiData.v[idVersi];
@@ -295,7 +302,7 @@ var Data = {
           paket.forEach(function (j, i) {
             var r = hasil[i] || {};
             if (r.tokenBaru) { API.token = r.tokenBaru; Sesi.simpanToken(r.tokenBaru); }
-            if (r.ok) j.ok(r.data); else { if (r.error && r.error.code === 'AUTH_REQUIRED') Sesi.berakhir(r.error.message); j.gagal(new ApiError((r.error || {}).code, (r.error || {}).message, (r.error || {}).fields)); }
+            if (r.ok) j.ok(r.data); else { if (r.error && r.error.code === 'AUTH_REQUIRED') Sesi.berakhir(r.error.message); j.gagal(new ApiError((r.error || {}).code, pesanAksiBaru((r.error || {}).message), (r.error || {}).fields)); }
           });
         }, function (er) { paket.forEach(function (j) { j.gagal(er); }); });
       })(paket);

@@ -28,6 +28,7 @@ var Shell = {
         '<div class="sb-profil">' + avatar(me.nama, me.foto, '') + '<div class="teks potong"><b class="potong">' + esc(me.nama) + '</b><span>' + esc(me.roleNama) + '</span></div></div>' +
         '<nav class="sb-menu" aria-label="Menu utama">' + menuHtml + '</nav>' +
         '<div class="sb-kaki"><div class="sb-kartu"><div class="ubin-ikon">' + ik(kartuSb[0], 's16') + '</div><b>' + kartuSb[1] + '</b><span>' + kartuSb[2] + '</span></div>' +
+        (typeof tombolPasangApp === 'function' && tombolPasangApp() ? '<button class="sb-keluar sb-pasang" data-pasang-app title="Pasang aplikasi di HP">' + ik('download') + '<span>Pasang aplikasi</span></button>' : '') +   /* v1.4.4 */
         '<button class="sb-keluar" id="btn-keluar">' + ik('log-out') + '<span>Keluar</span></button></div>' +
       '</aside>' +
       '<div class="app' + (portal ? ' portal' : '') + '">' +
@@ -101,7 +102,7 @@ var Shell = {
     var me = Sesi.boot.me;
     m.innerHTML = '<div style="padding:8px 12px 10px;border-bottom:1px solid var(--c-garis);margin-bottom:6px"><b>' + esc(me.nama) + '</b><div class="redup kecil">' + esc(me.username) + ' · ' + esc(me.roleNama) + '</div><div class="redup kecil">Masuk ' + (me.loginPada ? new Date(me.loginPada).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') : '') + '</div></div>' +
       '<button data-a="akun">' + ik('user-round') + 'Akun saya</button><button data-a="sandi">' + ik('key-round') + 'Ganti password</button>' +
-      '<button data-a="ukuran">' + ik('zoom-in') + 'Ukuran tampilan <span class="redup kecil" style="margin-left:auto;padding-left:12px">' + esc(UkuranUi.label()) + '</span></button>' + '<button data-a="gelap">' + ik(gelap ? 'sun' : 'moon') + (gelap ? 'Mode terang' : 'Mode gelap') + '</button><button data-a="keluar" style="color:var(--c-merah)">' + ik('log-out') + 'Keluar</button>';
+      (typeof tombolPasangApp === 'function' && tombolPasangApp() ? '<button data-a="pasang">' + ik('download') + 'Pasang aplikasi di HP</button>' : '') + '<button data-a="ukuran">' + ik('zoom-in') + 'Ukuran tampilan <span class="redup kecil" style="margin-left:auto;padding-left:12px">' + esc(UkuranUi.label()) + '</span></button>' + '<button data-a="gelap">' + ik(gelap ? 'sun' : 'moon') + (gelap ? 'Mode terang' : 'Mode gelap') + '</button><button data-a="keluar" style="color:var(--c-merah)">' + ik('log-out') + 'Keluar</button>';
     document.body.appendChild(m);
     var tutup = function (e) { if (!e || !m.contains(e.target)) { m.remove(); document.removeEventListener('click', tutup); } };
     setTimeout(function () { document.addEventListener('click', tutup); }, 0);
@@ -111,6 +112,7 @@ var Shell = {
       if (x === 'sandi') formGantiSandi(false);
       if (x === 'akun') formAkunSaya();
       if (x === 'ukuran') formUkuranTampilan();
+      if (x === 'pasang' && typeof PasangApp !== 'undefined') PasangApp.buka();   // v1.4.4
       if (x === 'keluar') $('#btn-keluar').click();
       if (x === 'gelap') { try { localStorage.setItem('smsp_gelap', gelap ? 'tidak' : 'ya'); } catch (er) { } App.terapkanSetting(App.setting); }
     };
@@ -237,12 +239,12 @@ var PasTabel = {
 };
 
 /* v1.2.1 — peringatan bila kode Apps Script (backend) lebih lama dari tampilan (frontend) */
-function versiBeda(vs) { var a = String(vs || '').split('.'), b = VERSI_APP.split('.'); return !!vs && (a[0] !== b[0] || a[1] !== b[1]); }
+function versiBeda(vs) { return !!vs && String(vs) !== VERSI_APP; }   // v1.4.4: beda angka terakhir (mis. 1.4.2 vs 1.4.3) juga diberi tahu
 function pitaVersiServer(b) {
   var vs = b && b.server && b.server.versi;
   if (!versiBeda(vs) || !Sesi.boleh('pengaturan.lihat')) return '';
   var a = String(vs).split('.').map(Number), f = VERSI_APP.split('.').map(Number);
-  if (a[0] > f[0] || (a[0] === f[0] && a[1] > f[1]))   // v1.3.0: backend lebih baru daripada tampilan
+  if (a[0] > f[0] || (a[0] === f[0] && (a[1] > f[1] || (a[1] === f[1] && (a[2] || 0) > (f[2] || 0)))))   // v1.3.0: backend lebih baru daripada tampilan
     return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span><b>Tampilan masih versi ' + esc(VERSI_APP) + ', backend sudah versi ' + esc(vs) + '.</b> Salin berkas frontend versi terbaru ke folder repository, lalu <b>git add . → git commit → git push</b>. Setelah Vercel selesai, tekan <b>Ctrl+Shift+R</b>.</span></div>';
   return '<div class="pita-peringatan">' + ik('triangle-alert') + '<span><b>Backend Apps Script masih versi ' + esc(vs) + ', tampilan sudah versi ' + esc(VERSI_APP) + '.</b> ' +
     'Menu dan fitur baru belum muncul sampai backend diperbarui: ganti/tambah berkas .gs, jalankan <b>migrasiSkema</b>, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>.</span></div>';
