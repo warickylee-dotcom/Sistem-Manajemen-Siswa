@@ -857,3 +857,8 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 .kc-warna { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--c-garis); border-radius: 8px; background: transparent; cursor: pointer; flex: none; }
 .cetak-alat [data-kop-pilih] { max-width: 200px; }
 @media (max-width: 600px) { .kc-baris { padding-bottom: 8px; border-bottom: 1px dashed var(--c-garis); } }
+
+/* v1.4.7: konfirmasi nomor sertifikat */
+.ts-prog { border: 1px solid var(--c-garis); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ts-prog .ts-contoh { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.ts-prog .ts-contoh.merah { color: #B91C1C; font-family: inherit; font-weight: 500; }

@@ -26,9 +26,13 @@ function halamanNominatif(p, peserta, o) {
 function kotaSurat() { return App.set('KOTA_SURAT') || String(App.set('ALAMAT') || '').split(',').pop().replace(/^\s*(kec(amatan)?\.?|kel(urahan)?\.?|kota|kab(upaten)?\.?)\s+/i, '').trim(); }
 function blokTtd(p, kiri) {
   var n = App.sekarang(), stc = typeof Cetak !== 'undefined' ? Cetak.stAktif : null;
+  var inst = esc((typeof instansiProgram === 'function' && instansiProgram(p)) || App.set('NAMA_PERUSAHAAN'));   // v1.4.7: nama instansi pemilik program bila ada
+  var bungkus = function (isi) { return '<div style="display:flex;justify-content:' + (kiri ? 'space-between' : 'flex-end') + ';margin-top:16pt;font-size:10pt">' + (kiri || '') + isi + '</div>'; };
   /* v1.4.0: bila penanda tangan dipilih di layar cetak, blok ini memakai nama, jabatan, gambar tanda tangan & titik stempel */
-  if (stc && stc.ttd) return '<div style="display:flex;justify-content:' + (kiri ? 'space-between' : 'flex-end') + ';margin-top:16pt;font-size:10pt">' + (kiri || '') + blokTandaTangan(stc, { atas: esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')), ukuran: '10pt' }) + '</div>';
-  return '<div style="display:flex;justify-content:' + (kiri ? 'space-between' : 'flex-end') + ';margin-top:16pt;font-size:10pt">' + (kiri || '') + '<div style="text-align:center;min-width:6cm">' + esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')) + '<div style="height:2cm"></div><b><u>' + esc(App.set('DIREKTUR') || '(.................................)') + '</u></b><br>Pimpinan</div></div>';
+  if (stc && stc.ttd) return bungkus(blokTandaTangan(stc, { atas: esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + inst, ukuran: '10pt' }));
+  /* v1.4.7: "Tanpa tanda tangan" dipilih → tidak ada blok tempat, tanggal, instansi, dan nama sama sekali */
+  if (stc && stc.bisaTtd && stc.bolehStempel) return kiri ? bungkus('') : '';
+  return bungkus('<div style="text-align:center;min-width:6cm">' + esc(kotaSurat()) + ', ' + fTgl(n.ymd) + '<br>' + inst + '<div style="height:2cm"></div><b><u>' + esc(App.set('DIREKTUR') || '(.................................)') + '</u></b><br>Pimpinan</div>');
 }
 function cetakNominatif(p) {
   var aktif = p.peserta_list.filter(function (s) { return s.status !== 'Ditolak' && s.status !== 'Mengundurkan diri'; });
@@ -116,8 +120,8 @@ function halamanDesain(d, c, opsi) {
   var latar = d.latarUrl ? ' src="' + d.latarUrl + '"' : d.id_latar ? ' data-berkas="' + esc(d.id_latar) + '"' : '';
   var h = '<div class="srt-desain" data-tanpa-stempel>' + (latar ? '<img alt=""' + latar + ' class="srt-latar">' : '');
   (d.elemen || []).forEach(function (e, i) {
-    if (e.tampil === false && !opsi.editor) return;
-    var gaya = 'left:' + (Number(e.x) || 0) + 'mm;top:' + (Number(e.y) || 0) + 'mm;width:' + (Number(e.w) || 50) + 'mm;' + (e.tampil === false ? 'opacity:.25;' : '');
+    if (e.tampil === false) return;   // v1.4.7: elemen yang disembunyikan juga hilang dari kertas editor (tetap ada di daftar elemen)
+    var gaya = 'left:' + (Number(e.x) || 0) + 'mm;top:' + (Number(e.y) || 0) + 'mm;width:' + (Number(e.w) || 50) + 'mm;';
     var at = ' class="srt-el' + (opsi.pilih === i ? ' dipilih' : '') + '"' + (opsi.editor ? ' data-el="' + i + '"' : '');
     var huruf = FONT_SERTIFIKAT.indexOf(e.huruf) > -1 ? e.huruf : 'Plus Jakarta Sans', warna = /^#[0-9a-f]{3,8}$/i.test(e.warna || '') ? e.warna : '#111827';
     var tulis = 'font-family:\'' + huruf + '\',serif;font-size:' + (Number(e.ukuran) || 12) + 'pt;font-weight:' + (e.tebal ? 700 : 400) + ';font-style:' + (e.miring ? 'italic' : 'normal') + ';color:' + warna + ';text-align:' + (['left', 'center', 'right'].indexOf(e.rata) > -1 ? e.rata : 'center') + ';';

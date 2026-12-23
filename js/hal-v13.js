@@ -693,14 +693,17 @@ function bukaEditorCvV13(o) {
         (o.diri || bolehSimpan ? '<a class="btn btn-garis blok" href="' + tautUbah + '">' + ik('pencil') + ' Ubah isi CV</a>' : '') + '</div>' +
         '<p class="redup kecil">CV selalu disusun dari data terbaru. Bagian yang kosong disembunyikan otomatis. Word memakai tata letak satu kolom agar mudah diedit.</p></div>' +
         '<div class="cv-kanvas' + (kunci ? ' cv-terkunci' : '') + '" style="position:relative">' + (kunci ? '<div class="kunci-label">' + ik('lock') + ' Terkunci</div>' : '') + '<div id="cv-pra" style="transform-origin:top left"></div></div></div>';
-      var pra = $('#cv-pra', wadah); pra.innerHTML = htmlCv(d, pil.tpl, pil.warna, false, { urut: pil.atur.urut, sembunyi: [] });
-      $$('[data-cvb]', pra).forEach(function (el) { var k = el.getAttribute('data-cvb'); el.style.cursor = 'pointer'; el.title = 'Klik untuk memilih bagian ' + k; if (pil.atur.sembunyi.indexOf(k) > -1) { el.style.opacity = '.28'; el.style.outline = '1px dashed #9CA3AF'; } if (k === dipilih) { el.style.outline = '2px solid #2563EB'; el.style.outlineOffset = '3px'; } });
+      var pra = $('#cv-pra', wadah), hPenuh = htmlCv(d, pil.tpl, pil.warna, false, { urut: pil.atur.urut, sembunyi: [] });
+      /* v1.4.7: bagian yang disembunyikan hilang dari pratinjau; daftar bagian tetap dibaca dari susunan lengkap agar bisa ditampilkan lagi */
+      wadah._cvPenuh = document.createElement('div'); wadah._cvPenuh.innerHTML = hPenuh;
+      pra.innerHTML = pil.atur.sembunyi.length ? aturCvHtml(hPenuh, { urut: [], sembunyi: pil.atur.sembunyi }) : hPenuh;
+      $$('[data-cvb]', pra).forEach(function (el) { var k = el.getAttribute('data-cvb'); el.style.cursor = 'pointer'; el.title = 'Klik untuk memilih bagian ' + k; if (k === dipilih) { el.style.outline = '2px solid #2563EB'; el.style.outlineOffset = '3px'; } });
       var lebar = pra.parentNode.clientWidth - 48, skala = Math.min(1, lebar / 794); pra.style.transform = 'scale(' + skala + ')'; pra.style.height = (pra.scrollHeight * skala) + 'px';
       gambarBagian(); Berkas.pasang(wadah);
     };
     /* bagian dikelompokkan per kolom template: urutan hanya bisa diubah di dalam kolom yang sama */
     var unitCv = function (el) { var p = el.parentElement; return p && p.children.length === 1 && p.parentElement && !p.classList.contains('cv-halaman') ? p : el; };
-    var bagianCv = function () { var k = [], induk = []; $$('#cv-pra [data-cvb]', wadah).forEach(function (el) { var x = el.getAttribute('data-cvb'), pr = unitCv(el).parentNode, gi = induk.indexOf(pr); if (gi < 0) { induk.push(pr); gi = induk.length - 1; } if (!k.some(function (y) { return y.k === x; })) k.push({ k: x, g: gi }); }); return k; };
+    var bagianCv = function () { var k = [], induk = []; (wadah._cvPenuh ? $$('[data-cvb]', wadah._cvPenuh) : $$('#cv-pra [data-cvb]', wadah)).forEach(function (el) { var x = el.getAttribute('data-cvb'), pr = unitCv(el).parentNode, gi = induk.indexOf(pr); if (gi < 0) { induk.push(pr); gi = induk.length - 1; } if (!k.some(function (y) { return y.k === x; })) k.push({ k: x, g: gi }); }); return k; };
     var daftarBagian = function () { return bagianCv().map(function (x) { return x.k; }); };
     var gambarBagian = function () {
       var w = $('#cv-bagian', wadah); if (!w) return; var kb = bagianCv(), banyak = kb.some(function (y) { return y.g > 0; });

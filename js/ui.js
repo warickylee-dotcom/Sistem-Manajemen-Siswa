@@ -573,7 +573,7 @@ var Cetak = {
       var semua = $$('.cetak-area .lembar', el), lb = semua[semua.length - 1]; if (!lb) return;
       var n = App.sekarang(), t = st.ttd, p = posLepas(), d = document.createElement('div');
       d.className = 'ttd-lap'; d.style.left = p.x + 'mm'; d.style.top = p.y + 'mm'; d.title = 'Geser untuk memindahkan';
-      d.innerHTML = '<div>' + esc(typeof kotaSurat === 'function' ? kotaSurat() : '') + ', ' + fTgl(n.ymd) + '</div><div>' + esc(App.set('NAMA_PERUSAHAAN')) + '</div><div data-titik-stempel class="ttd-lap-gbr">' + (t.id_berkas_ttd ? '<img alt="" data-berkas="' + esc(t.id_berkas_ttd) + '">' : '') + '</div><b><u>' + esc(t.nama || '') + '</u></b><div>' + esc(t.jabatan || '') + '</div>';
+      d.innerHTML = '<div>' + esc(typeof kotaSurat === 'function' ? kotaSurat() : '') + ', ' + fTgl(n.ymd) + '</div><div>' + esc(typeof instansiCetak === 'function' ? instansiCetak() : App.set('NAMA_PERUSAHAAN')) + '</div><div data-titik-stempel class="ttd-lap-gbr">' + (t.id_berkas_ttd ? '<img alt="" data-berkas="' + esc(t.id_berkas_ttd) + '">' : '') + '</div><b><u>' + esc(t.nama || '') + '</u></b><div>' + esc(t.jabatan || '') + '</div>';
       lb.appendChild(d); Berkas.pasang(lb);
     };
     /* Geser stempel: posisi dalam mm dari sudut kiri atas kertas, sama untuk semua halaman */
@@ -670,7 +670,7 @@ function blokTandaTangan(st, o) {
 }
 function kakiCetak(i, n) {
   var me = Sesi.boot ? Sesi.boot.me : {}, w = App.sekarang();
-  return '<div style="display:flex;justify-content:space-between"><span>Dicetak oleh ' + esc(App.set('NAMA_PERUSAHAAN')) + ', pengguna ' + esc(me.username || '-') + ', pada ' + fTgl(w.ymd) + ' ' + w.jam.slice(0, 5) + ' ' + w.zona + '</span><span>Halaman ' + i + ' dari ' + n + '</span></div>';
+  return '<div style="display:flex;justify-content:space-between"><span>Dicetak oleh ' + esc(typeof instansiCetak === 'function' ? instansiCetak() : App.set('NAMA_PERUSAHAAN')) + ', pengguna ' + esc(me.username || '-') + ', pada ' + fTgl(w.ymd) + ' ' + w.jam.slice(0, 5) + ' ' + w.zona + '</span><span>Halaman ' + i + ' dari ' + n + '</span></div>';
 }
 /** v1.2.0: kop surat per jenis dokumen (Master Data → Kop Surat): posisi logo kiri/kanan/keduanya/tengah, banyak logo,
  *  token 'LOGO' (logo perusahaan), 'PEMILIK' (logo instansi pemilik program) atau ID berkas dari Pustaka Logo. */

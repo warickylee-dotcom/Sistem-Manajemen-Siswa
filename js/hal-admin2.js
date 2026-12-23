@@ -406,6 +406,7 @@ Router.daftar('sertifikat', {
         var b = e.target.closest('[data-b]'); if (!b) return; var a = b.getAttribute('data-b');
         if (a === 'batal') { st.pilih.clear(); gambar(); }
         if (a === 'cetak') cetakSertifikat(Array.from(st.pilih).filter(function (i) { return d.filter(function (x) { return x.id_pendaftaran === i; })[0].nomor; }));
+        if (a === 'terbit' && typeof dialogTerbitSertifikat === 'function') { dialogTerbitSertifikat(Array.from(st.pilih).map(function (i) { return d.filter(function (x) { return x.id_pendaftaran === i; })[0]; }), function () { st.pilih.clear(); ctx.segarkan(); }); return; }   // v1.4.7: konfirmasi format nomor
         if (a === 'terbit') sibuk(b, function () { return T('sertifikat.terbitkan', { ids: Array.from(st.pilih) }).then(function (r) { Toast.sukses(r.terbit + ' sertifikat terbit' + (r.dilewati ? ', ' + r.dilewati + ' dilewati (belum Lulus)' : '') + '.'); st.pilih.clear(); ctx.segarkan(); }, tampilGalat); });
       });
     });
