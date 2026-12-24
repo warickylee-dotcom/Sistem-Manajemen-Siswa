@@ -784,7 +784,7 @@ function nilaiPengaturanV13(tab, form, nilai) {
 }
 /** Rute → topik panduan (tombol ? di bilah atas) */
 function topikPanduan(id) {
-  var peta = { persetujuan: 'stempel-setuju', tes: 'psikotes-link', dashboard: 'mulai', beranda: 'mulai', 'siswa-form': 'siswa', 'siswa-impor': 'siswa', profil: 'siswa', 'profil-saya': 'profil', 'tagihan-saya': 'tagihan-diri', 'tagihan-baru': 'tagihan', 'sertifikat-desain': 'sertifikat', 'sertifikat-unit': 'unit', surat: 'sertifikat', master: 'master', 'pelatihan-saya': 'profil', absen: 'absen', ekspor: 'ekspor', template: 'template', psikotes: 'psikotes', 'psikotes-saya': 'psikotes', instruktur: 'instruktur', audit: 'pengaturan' };
+  var peta = { persetujuan: 'stempel-setuju', tes: 'psikotes-link', dashboard: 'mulai', beranda: 'mulai', 'siswa-form': 'siswa', 'siswa-impor': 'siswa', profil: 'siswa', 'profil-saya': 'profil', 'tagihan-saya': 'tagihan-diri', 'tagihan-baru': 'tagihan', 'sertifikat-desain': 'sertifikat', 'sertifikat-nomor': 'daftar-nomor', 'sertifikat-unit': 'unit', surat: 'sertifikat', master: 'master', 'pelatihan-saya': 'profil', absen: 'absen', ekspor: 'ekspor', template: 'template', psikotes: 'psikotes', 'psikotes-saya': 'psikotes', instruktur: 'instruktur', audit: 'pengaturan' };
   return peta[id] || id;
 }
 

@@ -388,7 +388,8 @@ Router.daftar('sertifikat', {
     var st = ctx.st; st.pilih = st.pilih || new Set(); st.hal = st.hal || 1; var idp = ctx.q.program || '';
     return Promise.all([Q('sertifikat.list', { id_program: idp }), Q('program.list', {})]).then(function (h) {
       if (ctx.basi()) return;
-      var d = h[0];
+      var d = h[0], adaBaris = {}; d.forEach(function (x) { adaBaris[x.id_pendaftaran] = 1; });
+      Array.from(st.pilih).forEach(function (i) { if (!adaBaris[i]) st.pilih.delete(i); });   // v1.5.2: peserta yang sudah tidak ada di daftar tidak ikut terpilih
       ctx.el.innerHTML = tabSertifikat('sertifikat') + '<div class="kartu tipis"><div class="saring"><select class="inp" id="pilih-prog">' + opsiProgram(h[1], idp) + '</select></div></div>' +
         '<div class="judul-hal"><h2>Sertifikat</h2><span class="hitung">' + d.filter(function (x) { return x.nomor; }).length + ' terbit</span><div class="kanan-aksi"><span class="redup kecil" title="Format nomor bisa diatur per desain (studio) dan dikonfirmasi per program saat menerbitkan.">Pola umum: ' + esc(App.set('POLA_SERTIFIKAT') || '{urut4}/{kode}/{tahun}') + '</span><button class="btn btn-garis kecil" id="srt-batal">Dibatalkan</button></div></div><div id="tbl"></div><div id="bilah"></div>';
       $('#srt-batal', ctx.el).onclick = function () { daftarBatalSertifikat(idp, function () { ctx.segarkan(); }); };   // v1.4.9

@@ -85,7 +85,7 @@ var Shell = {
   },
   judul: function (j, sub) { var a = $('#judul-hal'); if (a) { a.textContent = j; $('#sub-hal').textContent = sub || ''; } document.title = (j ? j + ' · ' : '') + (App.set('NAMA_APLIKASI') || 'Sistem Manajemen Siswa'); },
   aktifkanMenu: function (id) {
-    var peta = { profil: 'cari', 'siswa-form': 'siswa', 'tagihan-baru': 'tagihan', cetak: 'program', 'sertifikat-desain': 'sertifikat', surat: 'sertifikat', 'siswa-impor': 'siswa' };
+    var peta = { profil: 'cari', 'siswa-form': 'siswa', 'tagihan-baru': 'tagihan', cetak: 'program', 'sertifikat-desain': 'sertifikat', 'sertifikat-nomor': 'sertifikat', 'sertifikat-unit': 'sertifikat', surat: 'sertifikat', 'siswa-impor': 'siswa' };
     var t = peta[id] || id;
     $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === t); });
     var bp = $('#btn-panduan'); if (bp) bp.setAttribute('href', '#/panduan' + (typeof topikPanduan === 'function' ? '?h=' + encodeURIComponent(topikPanduan(id)) : ''));   // v1.3.0: panduan halaman ini

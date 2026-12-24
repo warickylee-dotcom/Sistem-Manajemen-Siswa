@@ -7,7 +7,7 @@
 
 /* ---------- Tab bersama halaman sertifikat ---------- */
 function tabSertifikat(aktif) {
-  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-desain', 'Desain Sertifikat', 'sertifikat.desain'], ['sertifikat-unit', 'Unit Kompetensi', ['sertifikat.desain', 'program.kelola']], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
+  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-nomor', 'Daftar Nomor', 'sertifikat.lihat'], ['sertifikat-desain', 'Desain Sertifikat', 'sertifikat.desain'], ['sertifikat-unit', 'Unit Kompetensi', ['sertifikat.desain', 'program.kelola']], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
     .filter(function (x) { return Sesi.boleh(x[2]); });
   if (t.length < 2) return '';
   return '<div class="tab">' + t.map(function (x) { return '<a href="#/' + x[0] + '" class="' + (x[0] === aktif ? 'aktif' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>';

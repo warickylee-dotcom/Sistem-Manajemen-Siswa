@@ -161,20 +161,34 @@ function kotakUnggah(id, jenis, accept, judul, wajib) {
   return '<label class="unggah' + (wajib ? ' wajib-kosong' : '') + '" data-unggah="' + id + '" data-jenis="' + esc(jenis) + '"><span class="pratinjau">' + ik(jenis === 'Dokumen' ? 'file-up' : 'image-plus') + '</span><span class="tumbuh"><b class="kecil" style="font-size:13px">' + esc(judul || jenis) + (wajib ? ' <span class="emas">*</span>' : '') + '</b><br><span class="redup kecil" data-info>' + esc(info) + '</span></span><span data-status></span>' +
     '<input type="file" accept="' + (accept || 'image/*') + '" aria-label="' + esc(judul || jenis) + '"></label>';
 }
+/* v1.5.2: tombol simpan yang ditekan saat gambar masih diproses menunggu sampai siap. Dulu data tersimpan tanpa gambarnya, tanpa peringatan. */
+var UnggahProses = { n: 0, gagal: 0, tunggu: [], mulai: function () { this.n++; }, selesai: function (galat) {
+  if (galat) this.gagal = 1;
+  if (--this.n > 0) return; this.n = 0;
+  var t = this.tunggu, g = this.gagal; this.tunggu = []; this.gagal = 0;
+  t.forEach(function (b) { b.classList.remove('memuat'); b.disabled = false; if (!g && document.contains(b)) b.click(); });
+} };
+document.addEventListener('click', function (e) {
+  if (!UnggahProses.n || !e.target.closest) return;
+  var b = e.target.closest('button'); if (!b || b.hasAttribute('data-tutup') || !(b.type === 'submit' && b.form || b.classList.contains('btn-emas') || b.classList.contains('btn-navy'))) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (UnggahProses.tunggu.indexOf(b) > -1) return;
+  UnggahProses.tunggu.push(b); b.classList.add('memuat'); b.disabled = true;
+}, true);
 function pasangUnggah(el) {
   $$('[data-unggah] input[type=file]', el).forEach(function (inp) {
     inp.onchange = function () {
       var kotak = inp.closest('[data-unggah]'), f = inp.files[0]; if (!f) return;
       var maksMb = Number(App.set('UKURAN_UNGGAH_MB')) || 5;
+      var beres = false, usai = function (galat) { if (!beres) { beres = true; UnggahProses.selesai(galat); } }; UnggahProses.mulai();
       siapkanBerkas(f, kotak.getAttribute('data-jenis')).then(function (h) {
-        if (h.ukuran > maksMb * 1048576) { Toast.galat('Ukuran berkas melebihi ' + maksMb + ' MB setelah dikompres.'); inp.value = ''; return; }
+        if (h.ukuran > maksMb * 1048576) { usai(true); Toast.galat('Ukuran berkas melebihi ' + maksMb + ' MB setelah dikompres.'); inp.value = ''; return; }
         kotak._data = h.data; kotak.classList.add('terisi'); kotak.classList.remove('wajib-kosong');
         $('.pratinjau', kotak).innerHTML = /^data:image/.test(h.data) ? '<img class="pratinjau" alt="" src="' + h.data + '">' : ik('file-check');
         $('[data-info]', kotak).textContent = f.name.slice(0, 40) + ' · ' + (h.ukuran / 1024).toFixed(0) + ' KB' + (h.w ? ' · ' + h.w + ' × ' + h.h + ' px' : '');
         $('[data-status]', kotak).innerHTML = h.mutu ? pill(h.mutu, '') .replace('pl abu', 'pl ' + ({ Bagus: 'hijau', Cukup: 'kuning', 'Terlalu kecil': 'merah' }[h.mutu])) : '';
         if (h.mutu === 'Terlalu kecil') Toast.peringatan('Gambar di bawah ukuran minimal — tetap bisa dipakai, tetapi bisa pecah saat dicetak.');
-        kotak.dispatchEvent(new CustomEvent('berkas', { bubbles: true, detail: h }));
-      }, function (er) { Toast.galat(er.message || 'Berkas tidak bisa dibaca.'); inp.value = ''; });
+        kotak.dispatchEvent(new CustomEvent('berkas', { bubbles: true, detail: h })); usai();
+      }, function (er) { usai(true); Toast.galat(er.message || 'Berkas tidak bisa dibaca.'); inp.value = ''; }).catch(function () { usai(true); });
     };
   });
 }

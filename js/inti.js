@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.5.0';
+var VERSI_APP = '1.5.2';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -141,6 +141,8 @@ function tampilGalat(er) { Toast.galat((er && er.message) || 'Terjadi kesalahan.
 window.addEventListener('unhandledrejection', function (e) { if (typeof ApiError !== 'undefined' && e.reason instanceof ApiError) tampilGalat(e.reason); });
 
 /* ================= MODAL & LACI ================= */
+/* v1.5.2: fokus otomatis tidak merebut kursor dari kolom yang sudah mulai diisi (dulu ketikan cepat bisa masuk ke kolom yang salah) */
+function sedangIsi(w) { var a = document.activeElement; return !!(a && w && w.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
 var Modal = {
   buka: function (o) {
     var latar = document.createElement('div'); latar.className = o.laci ? '' : 'latar';
@@ -158,7 +160,7 @@ var Modal = {
     Modal.daftar.push(m);
     latar.addEventListener('mousedown', function (e) { if (e.target === latar && !m.tetap) m.tutup(); });
     kotak.addEventListener('click', function (e) { if (e.target.closest('[data-tutup]')) m.tutup(); });
-    setTimeout(function () { var f = kotak.querySelector('input:not([type=hidden]),select,textarea'); if (f && !o.tanpaFokus) f.focus(); }, 50);
+    setTimeout(function () { var f = kotak.querySelector('input:not([type=hidden]),select,textarea'); if (f && !o.tanpaFokus && !sedangIsi(kotak)) f.focus(); }, 50);
     return m;
   },
   daftar: [],

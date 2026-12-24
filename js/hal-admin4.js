@@ -23,7 +23,7 @@ Router.daftar('user', {
               { label: 'Status', render: function (u) { return pill(u.status) + (u.terkunci ? ' <span class="pl merah">Terkunci</span>' : '') + (u.wajib_ganti ? '<span class="sub">wajib ganti password</span>' : ''); } },
               { label: 'Login terakhir', render: function (u) { return u.login_terakhir ? esc(u.login_terakhir.slice(0, 16)) : '<span class="redup">Belum pernah</span>'; } },
               { label: 'Aksi', kls: 'aksi', render: function (u) { return Sesi.boleh('user.kelola') ? '<button class="aksi-pil" data-ubah="' + u.id + '">Ubah</button> <button class="btn btn-hantu ikon kecil" data-menu-u="' + u.id + '" aria-label="Lainnya">' + ik('ellipsis-vertical', 's16') + '</button>' : ''; } }] });
-          $('#u-q', el).oninput = debounce(function () { st.q = this.value; st.hal = 1; gambar(); $('#u-q', el).focus(); }, 250);
+          $('#u-q', el).oninput = debounce(function () { st.q = this.value; st.hal = 1; gambar(); if (!sedangIsi(document.body)) $('#u-q', el).focus(); }, 250);
           var b = $('#u-baru', el); if (b) b.onclick = function () { formUser({}, d, ppn, ctx); };
           Berkas.pasang(el);
         } else if (st.tab === 'peran') {

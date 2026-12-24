@@ -85,7 +85,7 @@ function ikatLogin(root) {
       });
     };
     if (App.set('GOOGLE_CLIENT_ID')) pasangGoogle();
-    setTimeout(function () { var u = $('#lg-u', f); if (u) u.focus(); }, 60);
+    setTimeout(function () { var u = $('#lg-u', f); if (u && !sedangIsi(f)) u.focus(); }, 60);
   }
   var fo = $('#f-otp', f);
   if (fo) {
