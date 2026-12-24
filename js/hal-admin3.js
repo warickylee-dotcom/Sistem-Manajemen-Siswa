@@ -63,7 +63,7 @@ Router.daftar('tagihan-baru', {
           (Sesi.boleh('cetak.stempel') ? '<div class="isian mt16"><label>Penanda tangan</label><select class="inp" id="ttd"><option value="">Tanpa tanda tangan pejabat</option>' + (h[2].penanda_tangan || []).map(function (t) { return '<option value="' + t.id + '"' + (draf && draf.id_penanda_tangan === t.id ? ' selected' : '') + '>' + esc(t.nama) + ' — ' + esc(t.jabatan) + '</option>'; }).join('') + '</select></div>' : '') + '</section></div>' +
         '<aside class="kartu" style="position:sticky;top:16px"><h3 class="mb16">Ringkasan</h3><div id="ring" class="kolom kecil"></div><div class="kolom mt24"><button class="btn btn-emas blok" id="terbit">' + ik('send') + ' Terbitkan</button><button class="btn btn-garis blok" id="draf">Simpan Draf</button><p class="redup kecil">Invoice yang sudah terbit dikunci dan tidak bisa diubah. Koreksi dilakukan dengan membatalkan lalu menerbitkan pengganti.</p></div></aside></div>';
       var tbody = $('#items', ctx.el);
-      var gambarItem = function () { tbody.innerHTML = st.item.map(function (it, i) { return '<tr data-i="' + i + '"><td><input class="inp kecil" list="dl-uraian" data-k="uraian" value="' + esc(it.uraian) + '"></td><td><input class="inp kecil" type="number" min="1" data-k="jumlah" value="' + esc(it.jumlah) + '"></td><td><input class="inp kecil" type="number" min="0" data-k="harga_satuan" value="' + esc(it.harga_satuan) + '"></td><td><input class="inp kecil" type="number" min="0" data-k="potongan" value="' + esc(it.potongan) + '"></td><td class="angka tebal" data-sub>' + fRp((Number(it.jumlah) || 1) * (Number(it.harga_satuan) || 0) - (Number(it.potongan) || 0)) + '</td><td><button class="btn btn-hantu ikon kecil" data-hapus-item="' + i + '">' + ik('x', 's16') + '</button></td></tr>'; }).join(''); hitung(); };
+      var gambarItem = function () { tbody.innerHTML = st.item.map(function (it, i) { return '<tr data-i="' + i + '"><td><input class="inp kecil" list="dl-uraian" data-k="uraian" value="' + esc(it.uraian) + '"></td><td><input class="inp kecil" type="number" min="1" data-k="jumlah" value="' + esc(it.jumlah) + '"></td><td>' + inpRp('data-k="harga_satuan"', it.harga_satuan, 'kecil') + '</td><td>' + inpRp('data-k="potongan"', it.potongan, 'kecil') + '</td><td class="angka tebal" data-sub>' + fRp((Number(it.jumlah) || 1) * (Number(it.harga_satuan) || 0) - (Number(it.potongan) || 0)) + '</td><td><button class="btn btn-hantu ikon kecil" data-hapus-item="' + i + '">' + ik('x', 's16') + '</button></td></tr>'; }).join(''); hitung(); };
       var hitung = function () {
         var sub = st.item.reduce(function (s, it) { return s + (Number(it.jumlah) || 1) * (Number(it.harga_satuan) || 0) - (Number(it.potongan) || 0); }, 0), pajak = Math.round(sub * (Number($('#pajak', ctx.el).value) || 0) / 100), total = sub + pajak;
         $('#total', ctx.el).textContent = fRp(total); $('#terbilang', ctx.el).textContent = terbilang(total);
@@ -73,7 +73,7 @@ Router.daftar('tagihan-baru', {
       };
       var gambarChip = function () { $('#chips', ctx.el).innerHTML = Array.from(st.penerima).map(function (id) { var s = siswa.filter(function (x) { return x.id === id; })[0] || { nama: id }; return '<span class="chip">' + esc(s.nama) + ' <button class="btn btn-hantu ikon mini" data-lepas="' + id + '" style="height:20px;width:20px">' + ik('x', 's14') + '</button></span>'; }).join(''); hitung(); };
       gambarItem(); gambarChip();
-      tbody.addEventListener('input', function (e) { var tr = e.target.closest('tr'), k = e.target.getAttribute('data-k'); st.item[+tr.getAttribute('data-i')][k] = e.target.value; hitung(); });
+      tbody.addEventListener('input', function (e) { var tr = e.target.closest('tr'), k = e.target.getAttribute('data-k'); st.item[+tr.getAttribute('data-i')][k] = e.target.hasAttribute('data-rupiah') ? (e.target.value ? rpAngka(e.target.value) : '') : e.target.value; hitung(); });
       ctx.el.addEventListener('click', function (e) {
         var m = e.target.closest('[data-m]'); if (m) { st.mode = m.getAttribute('data-m'); $$('#mode button', ctx.el).forEach(function (b) { b.classList.toggle('aktif', b === m); }); $('#pen-siswa', ctx.el).classList.toggle('sembunyi', st.mode !== 'siswa'); $('#pen-prog', ctx.el).classList.toggle('sembunyi', st.mode !== 'program'); hitung(); }
         var hi = e.target.closest('[data-hapus-item]'); if (hi) { st.item.splice(+hi.getAttribute('data-hapus-item'), 1); gambarItem(); }
@@ -130,18 +130,20 @@ function detailTagihan(ctx, id) {
 function formBayar(t, ctx) {
   var M = ['Tunai', 'Transfer bank', 'QRIS'];
   var m = Modal.buka({ judul: 'Catat pembayaran ke-' + (t.pembayaran.length + 1), isi: '<div class="pita-info mb16">' + ik('info') + '<span>Sisa tagihan <b>' + fRp(t.sisa) + '</b>. Foto penerimaan <b>wajib</b>: foto saat uang diterima oleh penerimanya.</span></div><div class="grid g2" style="gap:16px">' +
-    '<div class="isian"><label>Tanggal bayar</label><input class="inp" type="date" id="b-tgl" value="' + hariIni() + '"></div><div class="isian"><label>Jumlah (Rp)</label><input class="inp" type="number" id="b-jml" value="' + t.sisa + '" min="1" max="' + t.sisa + '"></div>' +
+    '<div class="isian"><label>Tanggal bayar</label><input class="inp" type="date" id="b-tgl" value="' + hariIni() + '"></div><div class="isian"><label>Jumlah (Rp)</label>' + inpRp('id="b-jml" aria-describedby="b-jml-ket"', t.sisa) + '<span class="bantu" id="b-jml-ket"></span></div>' +
     '<div class="isian"><label>Metode</label><div class="segmen" id="b-metode">' + M.map(function (x, i) { return '<label><input type="radio" name="metode" value="' + x + '"' + (i ? '' : ' checked') + '>' + x + '</label>'; }).join('') + '</div></div><div class="isian"><label>Nama penerima uang</label><input class="inp" id="b-penerima" value="' + esc(Sesi.boot.me.nama) + '"></div></div>' +
     '<div class="grid g2 mt16" style="gap:12px">' + kotakUnggah('foto', 'Foto', 'image/*', 'Foto penerimaan (wajib)', true) + kotakUnggah('bukti', 'Dokumen', 'image/*,application/pdf', 'Bukti transfer (opsional)') + '</div><p class="redup kecil mt8" id="b-cap">Foto diberi cap tanggal dan jam otomatis.</p>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="b-ok" disabled>Simpan Pembayaran</button>' });
   pasangUnggah(m.el);
+  var ketJml = function () { var j = rpAngka($('#b-jml', m.el).value), k = $('#b-jml-ket', m.el); k.textContent = j > t.sisa ? 'Melebihi sisa tagihan ' + fRp(t.sisa) + '.' : j ? terbilang(j) + (j === t.sisa ? ' (lunas)' : ' — sisa ' + fRp(t.sisa - j)) : ''; };   // v1.5.0: nominal dibaca ulang dengan huruf sebelum disimpan
+  $('#b-jml', m.el).addEventListener('input', ketJml); ketJml();
   m.el.addEventListener('berkas', function () { $('#b-ok', m.el).disabled = !nilaiUnggah(m.el, 'foto'); });
   $('#b-ok', m.el).onclick = function () {
     var foto = nilaiUnggah(m.el, 'foto'); if (!foto) return Toast.galat('Foto penerimaan wajib diunggah.');
     var n = App.sekarang(), btn = this;
     sibuk(btn, function () {
       return capFoto(foto, ['Diterima ' + fTgl(n.ymd) + ' ' + n.jam.slice(0, 5) + ' ' + n.zona, (t.nomor || '') + ' · ' + t.nama_siswa]).then(function (cap) {
-        return T('bayar.catat', { id_tagihan: t.id, tanggal_bayar: $('#b-tgl', m.el).value, jumlah: $('#b-jml', m.el).value, metode: $('input[name=metode]:checked', m.el).value, nama_penerima: $('#b-penerima', m.el).value, foto_penerimaan: cap, bukti: nilaiUnggah(m.el, 'bukti') || '' }, { batasMs: 120000 });
+        return T('bayar.catat', { id_tagihan: t.id, tanggal_bayar: $('#b-tgl', m.el).value, jumlah: rpAngka($('#b-jml', m.el).value), metode: $('input[name=metode]:checked', m.el).value, nama_penerima: $('#b-penerima', m.el).value, foto_penerimaan: cap, bukti: nilaiUnggah(m.el, 'bukti') || '' }, { batasMs: 120000 });
       }).then(function (r) { m.tutup(); Toast.sukses('Pembayaran ke-' + r.pembayaran_ke + ' tercatat (' + r.no_kwitansi + '). Status: ' + r.status + '.'); ctx.segarkan(); }, function (er) { tampilGalat(er); });
     });
   };

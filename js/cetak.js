@@ -113,7 +113,7 @@ function nilaiSertifikat(c) {
   return { nama: c.nama, nomor: c.nomor, program: c.program, kejuruan: c.kejuruan, jp: c.jp, mulai: fTgl(c.mulai), selesai: fTgl(c.selesai), tanggal_terbit: fTgl(c.tanggal_terbit), lokasi: c.lokasi, skema: c.skema,
     instruktur: c.instruktur, tempat_lahir: c.tempat_lahir, tanggal_lahir: c.tanggal_lahir ? fTgl(c.tanggal_lahir) : '', perusahaan: App.set('NAMA_PERUSAHAAN'), kota: kotaSurat() };
 }
-function isiTeksSrt(teks, v) { return esc(teks).replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined && v[k] !== null && v[k] !== '' ? esc(v[k]) : ''; }).replace(/\n/g, '<br>'); }
+function isiTeksSrt(teks, v) { return esc(teks).replace(/\{(\w+)\}/g, function (m, k) { var x = v[k] !== undefined ? v[k] : v[k.toLowerCase()]; return x !== undefined && x !== null && x !== '' ? esc(x) : ''; }).replace(/\n/g, '<br>'); }   // v1.4.8: {Nama} = {nama}
 /** Satu halaman sertifikat dari desain studio. Posisi dalam mm dari sudut kiri atas kertas. */
 function halamanDesain(d, c, opsi) {
   opsi = opsi || {}; var v = nilaiSertifikat(c), t = d.penanda_tangan || {};
@@ -157,20 +157,35 @@ function catatTtdDesain(desain, daftar, judul) {
     if (dipakai && (pakaiTtd || pakaiStempel)) T('cetak.catat', { id_ttd: t.id, judul: judul, ttd: !!pakaiTtd, stempel: !!pakaiStempel }, { diam: true }).catch(function () { });
   });
 }
-function cetakSertifikat(ids) {
-  if (!ids.length) return Toast.galat('Pilih sertifikat yang sudah terbit.');
+/** v1.4.9 — opsi: { id_desain (tidak ada = sesuai saat terbit, '' = bawaan, id), pratinjau: {sertifikat, desain} } */
+function cetakSertifikat(ids, opsi) {
+  opsi = opsi || {}; var pra = opsi.pratinjau, admin = Sesi.boleh('sertifikat.lihat');
+  if (!pra && !ids.length) return Toast.galat('Pilih sertifikat yang sudah terbit.');
   muatFontSertifikat();
-  Q('sertifikat.cetak', { ids: ids }, { ttl: 0 }).then(function (r) {
-    var daftar = r.sertifikat || r || [], desain = r.desain || {};
-    var pakai = daftar.filter(function (c) { return c.id_desain && desain[c.id_desain]; }), dp = pakai.length ? desain[pakai[0].id_desain] : null, judul = 'Sertifikat (' + daftar.length + ')';
+  var minta = { ids: ids }; if (opsi.id_desain !== undefined) minta.id_desain = opsi.id_desain;
+  return Promise.all([pra || Q('sertifikat.cetak', minta, { ttl: 0, paksa: true }), admin && !pra ? Q('desain.list', {}).catch(function () { return []; }) : []]).then(function (h) {
+    var r = h[0], daftar = r.sertifikat || r || [], desain = r.desain || {};
+    if (!daftar.length) { Toast.galat('Sertifikat tidak ditemukan. Muat ulang halaman.'); return; }
+    var pakai = daftar.filter(function (c) { return c.id_desain && desain[c.id_desain]; }), dp = pakai.length ? desain[pakai[0].id_desain] : null, judul = (pra ? 'Pratinjau sertifikat (' : 'Sertifikat (') + daftar.length + ')';
     var bel = { aktif: !!(dp && dp.halaman_belakang === 'Ya') }, adaUnit = daftar.some(function (c) { return c.unit && c.unit.length; });   // v1.3.0: halaman belakang unit kompetensi
-    Cetak.buka({ judul: judul, opsi: dp ? { kertas: dp.kertas, orientasi: dp.orientasi, margin: 'Tanpa' } : { orientasi: 'landscape', margin: 'Narrow' }, tanpaKaki: !!dp,
+    var or = function (d) { return d ? (d.orientasi === 'portrait' ? 'portrait' : 'landscape') : null; }, cap = pra ? '<div class="cap-pratinjau">PRATINJAU</div>' : '';
+    var layar = Cetak.buka({ judul: judul, jenisDok: 'sertifikat', opsi: dp ? { kertas: dp.kertas, orientasi: dp.orientasi, margin: 'Tanpa' } : { orientasi: 'landscape', margin: 'Narrow' }, tanpaKaki: !!dp,
       ttd: pakai.length === daftar.length ? null : { dok: 'sertifikat', awal: '*', stempel: true },
-      alat: adaUnit ? '<label class="cek kecil" title="Daftar unit kompetensi di halaman kedua"><input type="checkbox" data-pil="belakang"' + (bel.aktif ? ' checked' : '') + '> Halaman belakang</label>' : '',
-      ubah: function (e) { if (e.target.getAttribute('data-pil') === 'belakang') bel.aktif = e.target.checked; },
-      saatCetak: function () { catatTtdDesain(desain, daftar, judul); },
-      halaman: function (st) { var out = []; daftar.forEach(function (c) { var d = c.id_desain && desain[c.id_desain]; out.push(d ? halamanDesain(d, c) : halamanSertifikatBawaan(c, st)); if (bel.aktif && c.unit && c.unit.length && typeof halamanUnitKompetensi === 'function') out.push(halamanUnitKompetensi(c, !!d, st)); }); return out; } });
+      alat: (admin && !pra ? pilihDesainCetak(h[1], opsi.id_desain) : '') + (adaUnit ? '<label class="cek kecil" title="Daftar unit kompetensi di halaman kedua"><input type="checkbox" data-pil="belakang"' + (bel.aktif ? ' checked' : '') + '> Halaman belakang</label>' : ''),
+      ubah: function (e) {
+        var k = e.target.getAttribute('data-pil');
+        if (k === 'belakang') bel.aktif = e.target.checked;
+        if (k === 'desain') { var v = e.target.value; $('[data-x="tutup"]', layar.el).click(); cetakSertifikat(ids, v === '*' ? {} : { id_desain: v }); }
+      },
+      saatCetak: function () { if (!pra) catatTtdDesain(desain, daftar, judul); },
+      halaman: function (st) { var out = []; daftar.forEach(function (c) { var d = c.id_desain && desain[c.id_desain], o = or(d) || (dp ? 'landscape' : st.orientasi); out.push({ isi: (d ? halamanDesain(d, c) : halamanSertifikatBawaan(c, st)) + cap, orientasi: o }); if (bel.aktif && c.unit && c.unit.length && typeof halamanUnitKompetensi === 'function') out.push({ isi: halamanUnitKompetensi(c, !!d, st) + cap, orientasi: o }); }); return out; } });
+    return layar;
   }, tampilGalat);
+}
+/** Pilihan desain di bilah layar cetak. nilai undefined = sesuai saat terbit. */
+function pilihDesainCetak(daftar, nilai) {
+  var v = nilai === undefined ? '*' : nilai;
+  return '<select class="inp kecil" data-pil="desain" title="Desain sertifikat untuk cetakan ini" aria-label="Desain sertifikat">' + [['*', 'Desain: sesuai saat terbit'], ['', 'Desain: bawaan aplikasi']].concat((daftar || []).map(function (d) { return [d.id, 'Desain: ' + d.nama]; })).map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>';
 }
 
 /* ================= SURAT KETERANGAN SISWA ================= */
@@ -181,16 +196,25 @@ function kalimatStatusSurat(s) {
   var awal = lulus || (p.selesai && now > p.selesai) ? 'telah mengikuti dan menyelesaikan' : (p.mulai && now >= p.mulai ? 'sedang mengikuti' : 'terdaftar sebagai peserta');
   return 'adalah benar ' + awal + ' pelatihan <b>' + esc(p.nama) + '</b>' + (p.kejuruan ? ' (kejuruan ' + esc(p.kejuruan) + ')' : '') + ' yang diselenggarakan oleh ' + esc(App.set('NAMA_PERUSAHAAN')) + ' ' + waktu + (lulus ? ', dan dinyatakan <b>lulus</b>' : '') + '.';
 }
+/** v1.4.9: kalimat surat dari template surat itu (s.template); bagian kosong = kalimat bawaan. {penanda} diisi data surat. */
+function bagianSurat(s) {
+  var t = s.template || {}, sw = s.siswa || {}, p = s.program || {};
+  var v = { nama: sw.nama, nik: sw.nik, tempat_lahir: sw.tempat_lahir, tanggal_lahir: sw.tanggal_lahir ? fTgl(sw.tanggal_lahir) : '', jenis_kelamin: sw.jenis_kelamin, alamat: sw.alamat, program: p.nama, kejuruan: p.kejuruan, mulai: p.mulai ? fTgl(p.mulai) : '', selesai: p.selesai ? fTgl(p.selesai) : '',
+    jp: p.jp, lokasi: p.lokasi, instruktur: p.instruktur, status: s.status, perusahaan: App.set('NAMA_PERUSAHAAN'), kota: kotaSurat(), nomor: s.nomor, tanggal_surat: fTgl(s.tanggal_surat), keperluan: s.keperluan || 'dipergunakan sebagaimana mestinya' };
+  var isi = function (x) { return esc(x).replace(/\{(\w+)\}/g, function (m, k) { k = k.toLowerCase(); if (k === 'keterangan_status') return kalimatStatusSurat(s); return k in v ? (v[k] === undefined || v[k] === null || v[k] === '' ? '–' : '<b>' + esc(v[k]) + '</b>') : m; }).replace(/\n/g, '<br>'); };
+  return { judul: t.judul ? isi(t.judul) : 'SURAT KETERANGAN', pembuka: t.pembuka ? isi(t.pembuka) : 'Yang bertanda tangan di bawah ini:', pengantar: t.pengantar ? isi(t.pengantar) : 'menerangkan dengan sebenarnya bahwa:', isi: t.isi ? isi(t.isi) : kalimatStatusSurat(s),
+    penutup: t.penutup ? isi(t.penutup) : 'Surat keterangan ini dibuat ' + (s.keperluan ? 'untuk keperluan <b>' + esc(s.keperluan) + '</b>' : 'untuk dipergunakan sebagaimana mestinya') + '. Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.' };
+}
 function halamanSurat(s, st) {
-  var t = ttdDipakai(st, s.penanda_tangan), info = t || s.penanda_tangan || null, sw = s.siswa || {};
+  var t = ttdDipakai(st, s.penanda_tangan), info = t || s.penanda_tangan || null, sw = s.siswa || {}, tp = bagianSurat(s);   // v1.4.9: template kalimat
   var baris = function (l, v) { return '<tr><td style="border:0;padding:2pt 0;width:4.3cm;vertical-align:top">' + l + '</td><td style="border:0;padding:2pt 6pt;width:.4cm;vertical-align:top">:</td><td style="border:0;padding:2pt 0">' + v + '</td></tr>'; };
-  return kopSurat('', 'surat', { pemilik: logoPemilik(s.program) }) + '<div style="text-align:center;margin:10pt 0 14pt"><b style="font-size:13pt;letter-spacing:1pt;text-decoration:underline">SURAT KETERANGAN</b><div style="font-size:10.5pt">Nomor: ' + esc(s.nomor) + '</div></div>' +
-    '<div style="font-size:11pt;line-height:1.55;text-align:justify"><p style="margin:0 0 6pt">Yang bertanda tangan di bawah ini:</p><table style="width:auto;margin:0 0 8pt 1cm;font-size:11pt"><tbody>' +
+  return kopSurat('', 'surat', { pemilik: logoPemilik(s.program) }) + '<div style="text-align:center;margin:10pt 0 14pt"><b style="font-size:13pt;letter-spacing:1pt;text-decoration:underline">' + tp.judul + '</b><div style="font-size:10.5pt">Nomor: ' + esc(s.nomor) + '</div></div>' +
+    '<div style="font-size:11pt;line-height:1.55;text-align:justify"><p style="margin:0 0 6pt">' + tp.pembuka + '</p><table style="width:auto;margin:0 0 8pt 1cm;font-size:11pt"><tbody>' +
     baris('Nama', '<b>' + esc(info ? info.nama : (App.set('DIREKTUR') || '.................................')) + '</b>') + baris('Jabatan', esc(info ? info.jabatan : 'Pimpinan')) + baris('Instansi', esc(App.set('NAMA_PERUSAHAAN'))) + '</tbody></table>' +
-    '<p style="margin:0 0 6pt">menerangkan dengan sebenarnya bahwa:</p><table style="width:auto;margin:0 0 8pt 1cm;font-size:11pt"><tbody>' +
+    '<p style="margin:0 0 6pt">' + tp.pengantar + '</p><table style="width:auto;margin:0 0 8pt 1cm;font-size:11pt"><tbody>' +
     baris('Nama', '<b>' + esc(sw.nama) + '</b>') + baris('NIK', esc(sw.nik || '–')) + baris('Tempat, tanggal lahir', esc(sw.tempat_lahir || '–') + ', ' + fTgl(sw.tanggal_lahir)) + baris('Jenis kelamin', esc(sw.jenis_kelamin || '–')) + baris('Alamat', esc(sw.alamat || '–')) + '</tbody></table>' +
-    '<p style="margin:0 0 8pt">' + kalimatStatusSurat(s) + '</p>' +
-    '<p style="margin:0 0 8pt">Surat keterangan ini dibuat ' + (s.keperluan ? 'untuk keperluan <b>' + esc(s.keperluan) + '</b>' : 'untuk dipergunakan sebagaimana mestinya') + '. Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p></div>' +
+    '<p style="margin:0 0 8pt">' + tp.isi + '</p>' +
+    '<p style="margin:0 0 8pt">' + tp.penutup + '</p></div>' +
     '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18pt"><div style="font-size:8pt;text-align:center">' + qrSvgTepiPx(urlVerifikasi(s.qr), 84) + '<div>Pindai untuk memeriksa keaslian</div></div>' +
     blokTandaTangan({ ttd: t && t.id_berkas_ttd !== undefined ? t : null }, { atas: esc(kotaSurat()) + (kotaSurat() ? ', ' : '') + fTgl(s.tanggal_surat) + '<br>' + esc(App.set('NAMA_PERUSAHAAN')), nama: info && info.nama, jabatan: info && info.jabatan, ukuran: '11pt' }) + '</div>';
 }
@@ -240,21 +264,26 @@ function paketBerkas(p) {
       return Promise.all([pilih.indexOf('foto') > -1 ? Q('laporan.list', { id_program: p.id }) : null, pilih.indexOf('sertifikat') > -1 ? Q('sertifikat.list', { id_program: p.id }) : null, pilih.indexOf('cv') > -1 ? muatCvSemua(aktif) : null, pilih.indexOf('hadir') > -1 || pilih.indexOf('hadir-ins') > -1 ? Q('absensi.rekap', { id_program: p.id }) : null, typeof formulirPaketData === 'function' ? formulirPaketData(m.el, p, aktif) : null]).then(function (h) {
         m.tutup();
         var srt = h[1] ? h[1].filter(function (x) { return x.nomor; }).map(function (x) { return x.id_pendaftaran; }) : [];
-        var desainPaket = {};
+        var desainPaket = {}, srtPaket = [], daftarDesain = [];
         var lanjut = function (dataSrt) {
           var tp = typeof tandaiPdfHal === 'function' ? tandaiPdfHal : function (x) { return x; };   // v1.3.0: penanda bookmark & kelompok untuk PDF/ZIP
-          Cetak.buka({ judul: 'Paket berkas — ' + p.nama, opsi: { orientasi: 'landscape' }, pdf: { nama: p.nama + '-' + (p.kejuruan || '') + (pilih.indexOf('cv') > -1 ? '-nominatif-CV' : '-paket-berkas'), zip: !!(h[2] || (dataSrt || []).length || (h[4] && h[4].perOrang)), namaBersama: p.nama + ' - berkas bersama' }, halaman: function (o) {
+          srtPaket = dataSrt || [];
+          var layarPaket = Cetak.buka({ judul: 'Paket berkas — ' + p.nama, opsi: { orientasi: 'landscape' }, alat: srtPaket.length ? pilihDesainCetak(daftarDesain) : '',
+            ubah: function (e) {   // v1.4.9: desain sertifikat dalam paket bisa dipilih
+              if (e.target.getAttribute('data-pil') !== 'desain') return; var v = e.target.value, minta = { ids: srt }; if (v !== '*') minta.id_desain = v;
+              Q('sertifikat.cetak', minta, { ttl: 0, paksa: true }).then(function (r) { desainPaket = r.desain || {}; srtPaket = r.sertifikat || []; layarPaket.segarkan(); }, tampilGalat);
+            }, pdf: { nama: p.nama + '-' + (p.kejuruan || '') + (pilih.indexOf('cv') > -1 ? '-nominatif-CV' : '-paket-berkas'), zip: !!(h[2] || (dataSrt || []).length || (h[4] && h[4].perOrang)), namaBersama: p.nama + ' - berkas bersama' }, halaman: function (o) {
             var hal = [];
             if (pilih.indexOf('nominatif') > -1) hal = hal.concat(halamanNominatif(p, aktif, o).map(function (x, i) { return i ? x : tp(x, 'Nominatif peserta'); }));
             if (h[3] && pilih.indexOf('hadir') > -1) h[3].hari.forEach(function (t, i) { hal.push((i || typeof tandaPdf !== 'function' ? '' : tandaPdf('Daftar hadir peserta')) + kopPelatihan(p) + judulDok('DAFTAR HADIR PESERTA', 'Hari ke-' + (i + 1) + ' · ' + fTgl(t, 'hari')) + '<table><thead><tr><th>No</th><th>Nama</th><th>Hadir</th><th>Tanda Tangan</th></tr></thead><tbody>' + h[3].orang.filter(function (x) { return x.jenis === 'Siswa'; }).map(function (s, j) { return '<tr style="height:.75cm"><td class="c">' + (j + 1) + '</td><td>' + esc(s.nama) + '</td><td class="c">' + esc((h[3].sel[s.id + '|' + t] || {}).k || '') + '</td><td style="width:5cm"></td></tr>'; }).join('') + '</tbody></table>'); });
             if (h[0]) h[0].item.forEach(function (it) { bagiHalaman(h[0].foto.filter(function (f) { return f.item === it; }), 6).forEach(function (blok, bi) { if (blok.length) hal.push((bi || typeof tandaPdf !== 'function' ? '' : tandaPdf('Laporan foto ' + it)) + kopSurat('', 'laporan', { pemilik: logoPemilik(p), set: p.set_logo }) + judulDok('LAPORAN ' + it.toUpperCase(), esc(p.nama)) + '<div class="foto-grid">' + blok.map(function (f) { return '<figure><img alt="" data-berkas="' + f.id_foto + '"><figcaption>Hari ke-' + f.hari_ke + ' · ' + fTgl(f.tanggal, 'pendek') + '</figcaption></figure>'; }).join('') + '</div>'); }); });
             if (typeof halamanPaketV13 === 'function') hal = hal.concat(halamanPaketV13(pilih, p, aktif, h, o));   // v1.3.0: absensi instruktur, tanda terima, formulir
-            (dataSrt || []).forEach(function (c) { hal.push(tp(c.id_desain && desainPaket[c.id_desain] ? halamanDesain(desainPaket[c.id_desain], c) : halamanSertifikatBawaan(c, o), 'Sertifikat ' + c.nama, c.nama)); });
+            srtPaket.forEach(function (c) { hal.push(tp(c.id_desain && desainPaket[c.id_desain] ? halamanDesain(desainPaket[c.id_desain], c) : halamanSertifikatBawaan(c, o), 'Sertifikat ' + c.nama, c.nama)); });
             if (h[2]) { var pc = ambilPilihanCv(), ui = o.ukuranIsi ? o.ukuranIsi('portrait') : o; h[2].forEach(function (c) { hal.push(tp({ isi: pasHalaman(ui, htmlCv(c, pc.tpl, pc.warna, true)), orientasi: 'portrait' }, 'CV ' + c.orang.nama, c.orang.nama)); }); }   // v1.2.0: CV tetap portrait walau paket landscape
             return hal;
           } });
         };
-        if (srt.length) { muatFontSertifikat(); Q('sertifikat.cetak', { ids: srt }).then(function (r) { desainPaket = r.desain || {}; lanjut(r.sertifikat || r); }); } else lanjut([]);
+        if (srt.length) { muatFontSertifikat(); Promise.all([Q('sertifikat.cetak', { ids: srt }), Q('desain.list', {}).catch(function () { return []; })]).then(function (x) { desainPaket = x[0].desain || {}; daftarDesain = x[1] || []; lanjut(x[0].sertifikat || x[0]); }, tampilGalat); } else lanjut([]);
       }, tampilGalat);
     });
   };

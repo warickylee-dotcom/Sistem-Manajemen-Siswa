@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.4.7';
+var VERSI_APP = '1.5.0';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -59,7 +59,7 @@ function fTgl(s, gaya) {
   return d.getDate() + ' ' + BULAN[d.getMonth()] + ' ' + d.getFullYear();
 }
 function fJam(s) { var m = String(s || '').match(/(\d{2}):(\d{2})/); return m ? m[1] + '.' + m[2] : ''; }
-function fRp(n) { n = Math.round(Number(n) || 0); return 'Rp ' + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function fRp(n) { n = Math.round(Number(n) || 0); return (n < 0 ? '-' : '') + 'Rp ' + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function fAngka(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function umur(s) { var d = keTgl(s); if (!d) return ''; var n = new Date(), u = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) u--; return u; }
 /* ===== Huruf Besar Di Depan (sama dengan kapital_ di server) =====
@@ -94,6 +94,20 @@ document.addEventListener('input', function (e) {
   if (b !== v) { t.value = b; try { t.setSelectionRange(pos, pos); } catch (x) { } }
 }, true);
 document.addEventListener('change', function (e) { var t = e.target; if (!bolehKapital(t)) return; var b = judulKata(t.value); if (b !== t.value) t.value = b; }, true);
+/* v1.5.0: isian rupiah. Kotak angka bawaan browser membaca ketikan "500.000" sebagai 500, sehingga nominal bisa tercatat seribu kali lebih kecil.
+ * Kini titik ribuan muncul sendiri saat mengetik dan yang dikirim selalu angka utuh. */
+function rpAngka(v) { return Number(String(v === null || v === undefined ? '' : v).replace(/,\d*$/, '').replace(/\D/g, '')) || 0; }
+function rpIsi(v) { return v === '' || v === null || v === undefined ? '' : fAngka(v); }
+function inpRp(attr, nilai, kls) { return '<input class="inp' + (kls ? ' ' + kls : '') + '" type="text" inputmode="numeric" autocomplete="off" data-rupiah ' + attr + ' value="' + rpIsi(nilai) + '">'; }
+document.addEventListener('input', function (e) {
+  var t = e.target; if (!t || !t.matches || !t.matches('[data-rupiah]')) return;
+  var v = t.value, kanan = v.slice(t.selectionEnd === null ? v.length : t.selectionEnd).replace(/\D/g, '').length;
+  if (e.inputType === 'insertFromPaste') v = v.replace(/^(\D*\d+)\.\d{1,2}\s*$/, '$1');   // tempelan "500000.00" dari Excel
+  v = v.replace(/,\d*\s*$/, ''); var d = v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 13), b = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+  if (b === t.value) return;
+  t.value = b; var pos = b.length, n = 0; while (pos > 0 && n < kanan) { pos--; if (/\d/.test(b[pos])) n++; }
+  try { t.setSelectionRange(pos, pos); } catch (x) { }
+}, true);
 function hp62(v) { var s = String(v || '').replace(/[^\d]/g, ''); if (!s) return ''; if (s[0] === '0') s = '62' + s.slice(1); if (s[0] === '8') s = '62' + s; return s; }
 function fHp(v) { var s = hp62(v); return s ? '+' + s.slice(0, 2) + ' ' + s.slice(2, 5) + '-' + s.slice(5, 9) + '-' + s.slice(9) : '–'; }
 function waLink(hp, teks) { return 'https://wa.me/' + hp62(hp) + (teks ? '?text=' + encodeURIComponent(teks) : ''); }
@@ -123,6 +137,8 @@ var Toast = {
   sukses: function (p) { this.tampil(p, 'sukses'); }, galat: function (p) { this.tampil(p, 'galat'); }, info: function (p) { this.tampil(p, 'info'); }, peringatan: function (p) { this.tampil(p, 'peringatan'); }
 };
 function tampilGalat(er) { Toast.galat((er && er.message) || 'Terjadi kesalahan.'); }
+/* v1.5.0: jaring pengaman — kegagalan dari server yang lolos dari penanganan halaman tetap terlihat, tidak diam-diam hilang */
+window.addEventListener('unhandledrejection', function (e) { if (typeof ApiError !== 'undefined' && e.reason instanceof ApiError) tampilGalat(e.reason); });
 
 /* ================= MODAL & LACI ================= */
 var Modal = {
@@ -175,7 +191,7 @@ aksiBaca('auth.boot dash.data siswa.list siswa.get siswa.nik program.list progra
   'tagihan.list tagihan.get tagihan.saya sertifikat.list sertifikat.saya sertifikat.cetak publik.verifikasi penempatan.data pendataan.riwayat pendataan.kandidat blast.penerima blast.riwayat template.list ' +
   'user.list user.aktivitas master.list pengaturan.get audit.list backup.list cek.data panduan.list cv.data portal.beranda portal.profil pelatihan.saya kelas.list cari.semua profil.ringkas profil.lengkap berkas.lihat ' +
   'ttd.list desain.list desain.get surat.list surat.cetak unggahan.list siswa.imporPindai ' +
-  'dash.rinci logo.list ai.list ai.katalog psikotes.paket.list psikotes.soal.list psikotes.sesi.list psikotes.hasil psikotes.kelas psikotes.akses.list psikotes.saya tdok.list tdok.terbit');
+  'data.ringkasan tdok.unduh pengaturan.ekspor dash.rinci logo.list ai.list ai.katalog psikotes.paket.list psikotes.soal.list psikotes.sesi.list psikotes.hasil psikotes.kelas psikotes.akses.list psikotes.saya tdok.list tdok.terbit');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -209,6 +225,14 @@ function pesanAksiBaru(m) {
   return 'Fitur ini belum ada di backend Apps Script' + (vs && vs !== VERSI_APP ? ' (backend masih v' + vs + ', tampilan sudah v' + VERSI_APP + ')' : '') +
     '. Perbarui berkas backend, lalu Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy. Tidak ada data yang diubah.';
 }
+/** v1.5.0: penanda sekali kirim. Bila koneksi putus saat menyimpan lalu pengguna menekan Simpan lagi, server mengenali simpanan yang sama
+ *  dan mengembalikan hasil pertama — tidak ada pembayaran, absen, atau data yang tercatat dua kali. */
+var SekaliKirim = {
+  v: {}, LEWATI: /^(auth|notif|batch|psikotes\.(mulai|jawab|selesai)|publik\.tes|ai|backup|sheet)/,
+  ambil: function (aksi, p) { if (BACA[aksi] || this.LEWATI.test(aksi)) return null; var k = aksi + '|' + hashData(p || {}) + '|' + JSON.stringify(p || {}).length, x = this.v[k]; if (!x || Date.now() - x.t > 600000) x = this.v[k] = { id: uidKlien(), t: Date.now() }; return { k: k, id: x.id }; },
+  beres: function (s) { if (s) delete this.v[s.k]; }
+};
+function versiMinimal(a, b) { a = String(a || '0').split('.').map(Number); b = b.split('.').map(Number); for (var i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; return true; }
 var API = {
   token: '', putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
@@ -218,8 +242,10 @@ var API = {
     if (!o.sesudah && !o.diam && !BACA[action]) { var oto = sesudahOtomatis(action); if (oto) o = Object.assign({}, o, { sesudah: oto }); }   // v1.4.1: simpan + segarkan halaman = 1 panggilan
     if (o.sesudah) req.payload = Object.assign({}, req.payload, { _sesudah: o.sesudah });
     var epAwal = Data.epoch, idVersi = VersiData.idTulis(action, req.payload); if (idVersi && VersiData.v[idVersi]) req.payload = Object.assign({}, req.payload, { _versi: VersiData.v[idVersi] });   // v1.3.0: cegah edit saling timpa
+    var sekali = SekaliKirim.ambil(action, payload); if (sekali) req.payload = Object.assign({}, req.payload, { _idem: sekali.id });
     if (!o.diam) Muat.mulai();
     return this._kirim(req, o, 0).then(function (res) {
+      SekaliKirim.beres(sekali);
       if (!o.diam) Muat.selesai();
       if (res.tokenBaru) { self.token = res.tokenBaru; Sesi.simpanToken(res.tokenBaru); }
       if (res.ms != null) self.lastMs = res.ms;
@@ -239,7 +265,7 @@ var API = {
   _kirim: function (req, o, coba) {
     var self = this, ctrl = window.AbortController ? new AbortController() : null;
     var batas = setTimeout(function () { if (ctrl) ctrl.abort(); }, o.batasMs || 60000);
-    var bolehUlang = BACA[req.action] || req.action === 'batch';
+    var bolehUlang = BACA[req.action] || req.action === 'batch', ulangTulis = !!req.payload._idem && versiMinimal(this.versiServer, '1.5.0');
     return fetch(CFG.GAS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { clearTimeout(batas); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Respons server bukan JSON. Periksa URL /exec dan akses "Anyone".'); } })
@@ -249,6 +275,7 @@ var API = {
         return res;
       }, function (err) {
         clearTimeout(batas);
+        if (ulangTulis && coba < 1 && !(err && err.name === 'AbortError')) return jeda(1500).then(function () { return self._kirim(req, o, coba + 1); });   // aman: server tidak menyimpan dua kali
         if (bolehUlang && coba < 2) return jeda(600 * (coba + 1)).then(function () { return self._kirim(req, o, coba + 1); });
         self.putus = true; Shell.statusJaringan(false);
         throw new ApiError('JARINGAN', err && err.name === 'AbortError' ? 'Server tidak merespons (batas waktu). Coba lagi.' : 'Tidak dapat terhubung ke server. Periksa koneksi internet.');
@@ -272,18 +299,19 @@ var Data = {
   },
   _jaringan: function (a, p, k, latar, segarkan) {
     var self = this, ep = this.epoch;
-    if (this.inflight[k]) return this.inflight[k];
+    var jalan = this.inflight[k];   // v1.5.0: bacaan latar yang gagal diulang saat halamannya benar-benar dibuka (dulu halaman menerima data kosong dan menampilkan pesan teknis)
+    if (jalan) return latar || !jalan.latar ? jalan : jalan.then(function (d) { return jalan.gagal ? self._jaringan(a, p, k, false, segarkan) : d; });
     var muatan = segarkan ? Object.assign({ _fresh: true }, p || {}) : p;
     var pr = this._antre(a, muatan, latar).then(function (d) {
-      delete self.inflight[k];
-      if (ep !== self.epoch && latar) return d;
+      if (self.inflight[k] === pr) delete self.inflight[k];
+      if (ep !== self.epoch) return d;   // v1.5.0: bacaan yang dimulai sebelum ada simpanan tidak disimpan sebagai data terbaru
       var lama = self.c[k], h = hashData(d);
       self.c[k] = { d: d, t: Date.now(), h: h };
       self.simpanSesi();
       if (latar && lama && lama.h !== h && self.dipakai[k]) Router.segarkanDiam();
       return d;
-    }, function (er) { delete self.inflight[k]; if (latar) return null; throw er; });
-    this.inflight[k] = pr; return pr;
+    }, function (er) { if (self.inflight[k] === pr) delete self.inflight[k]; if (latar) { pr.gagal = true; return null; } throw er; });
+    pr.latar = !!latar; this.inflight[k] = pr; return pr;
   },
   _antre: function (a, p, diam) {
     var self = this;
@@ -309,7 +337,7 @@ var Data = {
     }
   },
   setelahTulis: function (minta, hasil) {
-    this.epoch++; var c = this.c, self = this;
+    this.epoch++; this.inflight = {}; var c = this.c, self = this;   // bacaan setelah simpan selalu permintaan baru
     Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
     (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) { self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; VersiData.catat(r.data, 0); } });
   },
@@ -386,6 +414,8 @@ var Sesi = {
 window.addEventListener('storage', function (e) {
   if (e.key === 'smsp_keluar' && Sesi.boot) { Sesi.hapus(); location.hash = '#/login'; Toast.info('Anda keluar dari tab lain.'); }
   if (e.key === 'smsp_token' && e.newValue) API.token = e.newValue;
+  /* v1.5.0: akun lain masuk di tab sebelah → tab ini ikut berganti, supaya simpanan tidak tercatat atas akun yang salah */
+  if (e.key === 'smsp_uid' && e.newValue && Sesi.boot && e.newValue !== Sesi.uid) location.reload();
 });
 
 /* ================= APLIKASI: setting, tema, jam server ================= */
@@ -435,6 +465,7 @@ var Router = {
   seq: 0, kini: null,
   daftar: function (id, def) { Hal[id] = def; },
   urai: function () {
+    var decodeURIComponent = function (x) { try { return window.decodeURIComponent(x); } catch (e) { return x; } };   // v1.5.0: alamat berisi % yang tidak lengkap tidak membuat halaman kosong
     var h = location.hash.replace(/^#\/?/, ''), qi = h.indexOf('?'), jalur = qi > -1 ? h.slice(0, qi) : h, q = {};
     if (qi > -1) h.slice(qi + 1).split('&').forEach(function (x) { var kv = x.split('='); if (kv[0]) q[decodeURIComponent(kv[0])] = decodeURIComponent((kv[1] || '').replace(/\+/g, ' ')); });
     var bag = jalur.split('/').filter(String).map(decodeURIComponent);
@@ -479,7 +510,10 @@ var Router = {
       wadah.innerHTML = '<div class="isi-hal kartu">' + kosong('cloud-off', 'Halaman gagal dimuat', esc(er.message || 'Terjadi kesalahan.'), '<button class="btn btn-emas" onclick="Router.tampilkan({muatUlang:true})">' + ik('refresh-cw') + ' Coba lagi</button>') + '</div>';
     });
   },
-  segarkanDiam: debounce(function () { if (Router.kini && !document.querySelector('.latar,.laci,.cetak-layar') && !Router.kini.def.tanpaSegarDiam) Router.tampilkan({ diam: true }); }, 120)
+  segarkanDiam: debounce(function () {
+    var f = document.activeElement;   // v1.5.0: jangan menggambar ulang halaman saat pengguna sedang mengetik di dalamnya
+    if (f && f.closest && f.closest('#isi') && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !/^(checkbox|radio|button|submit)$/.test(f.type)) { setTimeout(function () { Router.segarkanDiam(); }, 1200); return; }
+    if (Router.kini && !document.querySelector('.latar,.laci,.cetak-layar') && !Router.kini.def.tanpaSegarDiam) Router.tampilkan({ diam: true }); }, 120)
 };
 function halamanAwal() { var m = Sesi.boot && Sesi.boot.menu; return m && m.length ? m[0].id : 'login'; }
 function kosong(ikon, judul, pesan, cta) { return '<div class="kosong"><div class="ilust">' + ik(ikon, 's32') + '</div><h4>' + esc(judul) + '</h4><p>' + (pesan || '') + '</p>' + (cta || '') + '</div>'; }

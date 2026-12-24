@@ -259,7 +259,11 @@ var PasTabel = {
     program: ['#kartu-prog'],
     master: ['#ms > .kartu > .kolom'],
     penempatan: ['#pp-isi .papan'],
-    ekspor: ['.isi-hal > .grid.tata-dash > .kolom:last-child']
+    ekspor: ['.isi-hal > .grid.tata-dash > .kolom:last-child'],
+    'siswa-form': ['#sf > .kolom'],                                          // v1.4.8: formulir siswa — navigasi kiri & tombol Simpan tetap
+    'tagihan-baru': ['.isi-hal > .grid.tata-dash > .kolom:first-child'],      // v1.4.8: buat invoice — ringkasan kanan tetap
+    'siswa-impor': ['#imp-riwayat'], 'sertifikat-unit': ['#uk-isi'],
+    'sertifikat-desain': ['.desain-grid'], template: ['.isi-hal > .grid.g2']
   },
   LEWATI: { dashboard: 1 },
   aturPanel: function (isi) {

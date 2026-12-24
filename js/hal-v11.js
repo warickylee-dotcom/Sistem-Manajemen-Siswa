@@ -250,7 +250,7 @@ Router.daftar('surat', {
       var bolehTerbit = Sesi.boleh('surat.terbit');
       ctx.el.innerHTML = tabSertifikat('surat') + '<div class="kartu tipis"><div class="saring"><input class="inp" id="sk-cari" placeholder="Cari nama, nomor surat, atau keperluan" value="' + esc(st.q) + '"></div></div>' +
         '<div class="judul-hal"><h2>Surat Keterangan</h2><span class="hitung" id="sk-jml"></span><div class="kanan-aksi"><span class="redup kecil">Pola nomor: ' + esc(App.set('POLA_SURAT') || '{urut3}/SKET/{romawi}/{tahun}') + '</span>' +
-        (bolehTerbit ? '<button class="btn btn-emas kecil" id="sk-baru">' + ik('plus') + ' Buat surat</button>' : '') + '</div></div><div id="tbl"></div><div id="bilah"></div>';
+        (bolehTerbit ? '<button class="btn btn-emas kecil" id="sk-baru">' + ik('plus') + ' Buat surat</button>' : '') + '<button class="btn btn-garis kecil" id="sk-template">' + ik('eye', 's14') + ' Template & contoh</button></div></div><div id="tbl"></div><div id="bilah"></div>';
       var gambar = function () {
         var k = st.q.toLowerCase(), data = d.filter(function (r) { return !k || [r.nama, r.nomor, r.keperluan, r.program].join(' ').toLowerCase().indexOf(k) > -1; });
         $('#sk-jml', ctx.el).textContent = fAngka(data.length) + ' surat';
@@ -267,6 +267,7 @@ Router.daftar('surat', {
       ikatTabel($('#tbl', ctx.el), st, { gambar: gambar });
       $('#sk-cari', ctx.el).oninput = debounce(function () { st.q = this.value.trim(); st.hal = 1; gambar(); }, 150);
       ctx.el.addEventListener('click', function (e) {
+        if (e.target.closest('#sk-template')) { dialogTemplateSurat(); return; }   // v1.4.9
         if (e.target.closest('#sk-baru')) { dialogSurat(null, function () { ctx.segarkan(); }); return; }
         var c = e.target.closest('[data-cetak-sk]'); if (c) { cetak([c.getAttribute('data-cetak-sk')], c); return; }
         var hp = e.target.closest('[data-hapus-sk]');
@@ -427,23 +428,26 @@ function studioDesain(ctx) {
       '</div>' +
       '<div class="studio-isi mt16"><div class="kartu studio-kanvas-wrap"><div class="studio-kabar" id="sd-kabar" hidden></div><div class="pita-info kecil studio-petunjuk" id="sd-petunjuk" hidden>' + ik('image-plus', 's16') + '<span>Belum ada latar. Tekan <b>Unggah Latar</b> untuk memakai template Anda (PDF, JPG, PNG, atau PowerPoint), atau susun teks langsung di kertas putih ini.</span></div><div class="studio-skala" id="sd-skala"><div class="studio-kertas" id="sd-kertas-el"></div></div>' +
         '<p class="redup kecil mt8">Klik elemen untuk memilih, seret untuk memindah, tarik sudut kanan bawah untuk mengubah lebar. Tombol panah menggeser 0,5 mm (Shift: 5 mm). Data pada pratinjau adalah contoh.</p></div>' +
-      '<aside class="kartu studio-panel"><h3>Elemen</h3><div class="baris bungkus mt8 studio-tambah">' + [['teks', 'Teks'], ['qr', 'QR'], ['ttd', 'Tanda tangan'], ['stempel', 'Stempel'], ['foto', 'Pas foto'], ['logo', 'Logo']].map(function (x) { return '<button class="btn btn-garis kecil" data-tambah-el="' + x[0] + '">' + ik('plus', 's16') + ' ' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<aside class="kartu studio-panel"><div id="sd-nomor"></div><h3>Elemen</h3><div class="baris bungkus mt8 studio-tambah">' + [['teks', 'Teks'], ['qr', 'QR'], ['ttd', 'Tanda tangan'], ['stempel', 'Stempel'], ['foto', 'Pas foto'], ['logo', 'Logo']].map(function (x) { return '<button class="btn btn-garis kecil" data-tambah-el="' + x[0] + '">' + ik('plus', 's16') + ' ' + x[1] + '</button>'; }).join('') + '</div>' +
         '<div class="studio-daftar mt16" id="sd-daftar"></div><div id="sd-prop" class="mt16"></div></aside></div></div>';
     var kanvas = $('#sd-kertas-el', ctx.el), skalaEl = $('#sd-skala', ctx.el), skala = 1;
     var ttdAktif = function () { return bolehTtd ? daftarTtd.filter(function (t) { return t.id === d.id_penanda_tangan; })[0] || null : null; };
     var tandai = function (v) { ed.ubah = v !== false; var s = $('#sd-status', ctx.el); if (s) { s.textContent = ed.ubah ? '● Belum disimpan' : (d.id ? '✓ Tersimpan' : ''); s.className = 'kecil ' + (ed.ubah ? 'teks-emas' : 'redup'); } };
     var ukurSkala = function () {
-      var u = ukuranDesain(d), lebar = skalaEl.clientWidth - 2; skala = Math.min(1.6, lebar / (u.w * MM_PX));
+      var u = ukuranDesain(d), lebar = skalaEl.clientWidth - 2, tinggi = typeof ruangStudio === 'function' ? ruangStudio(skalaEl) : Infinity;   // v1.4.8: muat tinggi layar (halaman diam)
+      skala = Math.min(1.6, lebar / (u.w * MM_PX), tinggi / (u.h * MM_PX));
+      kanvas.style.left = Math.max(0, Math.floor((lebar - u.w * MM_PX * skala) / 2)) + 'px';
       kanvas.style.width = u.w + 'mm'; kanvas.style.height = u.h + 'mm'; kanvas.style.transform = 'scale(' + skala + ')';
       skalaEl.style.height = Math.round(u.h * MM_PX * skala) + 'px';
     };
     var gambarKanvas = function () {
       var t = ttdAktif(), dp = Object.assign({}, d, { latarUrl: d.latar || '', penanda_tangan: t ? t : { nama: App.set('DIREKTUR') || '', jabatan: 'Pimpinan' } });
       if (d.hapus_latar) { dp.id_latar = ''; dp.latarUrl = ''; }
-      kanvas.innerHTML = halamanDesain(dp, CONTOH_SERTIFIKAT, { editor: true, pilih: ed.pilih });
+      kanvas.innerHTML = halamanDesain(dp, typeof contohSertifikatDesain === 'function' ? contohSertifikatDesain(d) : CONTOH_SERTIFIKAT, { editor: true, pilih: ed.pilih });
       var pt = $('#sd-petunjuk', ctx.el); if (pt) pt.hidden = !!(dp.id_latar || dp.latarUrl);
       var pil = $('.srt-el.dipilih', kanvas); if (pil) { var p = document.createElement('span'); p.className = 'srt-pegangan'; pil.appendChild(p); }
       Berkas.pasang(kanvas); ukurSkala();
+      var sn = $('#sd-nomor', ctx.el); if (sn && sn._periksa) sn._periksa();   // v1.4.8: peringatan format nomor ikut diperbarui
     };
     var gambarDaftar = function () {
       $('#sd-daftar', ctx.el).innerHTML = (d.elemen || []).map(function (e, i) {
@@ -478,6 +482,9 @@ function studioDesain(ctx) {
     var pilihEl = function (i) { ed.pilih = i; gambarKanvas(); gambarDaftar(); gambarProp(); };
     var semua = function () { gambarKanvas(); gambarDaftar(); gambarProp(); tandai(ed.ubah); };
     semua();
+    if (typeof pasangNomorStudio === 'function') pasangNomorStudio($('#sd-nomor', ctx.el), d, function (teksBerubah) { tandai(); gambarKanvas(); if (teksBerubah) { gambarDaftar(); gambarProp(); } });   // v1.4.8
+    var ukurUlang = function () { if (!document.body.contains(kanvas)) { window.removeEventListener('resize', ukurUlang); return; } ukurSkala(); };
+    window.addEventListener('resize', ukurUlang);
     var ro = window.ResizeObserver ? new ResizeObserver(function () { if (!document.body.contains(kanvas)) { ro.disconnect(); return; } ukurSkala(); }) : null;
     if (ro) ro.observe(skalaEl.parentNode); else window.addEventListener('resize', ukurSkala);
 
@@ -566,20 +573,24 @@ function studioDesain(ctx) {
     $('#sd-pratinjau', ctx.el).onclick = function () {
       var t = ttdAktif(), dp = Object.assign({}, d, { latarUrl: d.latar || '', penanda_tangan: t || { nama: App.set('DIREKTUR') || '', jabatan: 'Pimpinan' } });
       if (d.hapus_latar) dp.id_latar = '';
-      Cetak.buka({ jenisDok: 'sertifikat', judul: 'Pratinjau · ' + (d.nama || 'Desain baru'), opsi: { kertas: d.kertas, orientasi: d.orientasi, margin: 'Narrow' }, kunciKertas: true, tanpaKaki: true, tanpaPas: true, halaman: function () { return [halamanDesain(dp, CONTOH_SERTIFIKAT)]; } });
+      Cetak.buka({ jenisDok: 'sertifikat', judul: 'Pratinjau · ' + (d.nama || 'Desain baru'), opsi: { kertas: d.kertas, orientasi: d.orientasi, margin: 'Narrow' }, kunciKertas: true, tanpaKaki: true, tanpaPas: true, halaman: function () { return [halamanDesain(dp, typeof contohSertifikatDesain === 'function' ? contohSertifikatDesain(d) : CONTOH_SERTIFIKAT)]; } });
     };
     $('#sd-simpan', ctx.el).onclick = function () {
       var btn = this, data = { id: d.id, nama: d.nama, kertas: d.kertas, orientasi: d.orientasi, ttd_siswa: d.ttd_siswa, halaman_belakang: d.halaman_belakang || 'Tidak', aktif: d.aktif || 'Ya', elemen: d.elemen, lebar_px: d.lebar_px, tinggi_px: d.tinggi_px };
+      if (d.pola_nomor !== undefined) data.pola_nomor = d.pola_nomor;   // v1.4.8: format nomor desain
+      if (d.pola_nomor && !(typeof polaNomorSah !== 'function' || polaNomorSah(d.pola_nomor))) { Toast.galat('Format nomor harus memuat {nomor} (nomor urut).'); return; }
       if (bolehTtd && (ed.ttdUbah || !d.id)) data.id_penanda_tangan = d.id_penanda_tangan || '';
       if (d.latar) data.latar = d.latar; if (d.hapus_latar) data.hapus_latar = true;
       if (!String(d.nama || '').trim()) { Toast.galat('Isi nama desain.'); $('#sd-nama', ctx.el).focus(); return; }
-      sibuk(btn, function () {
-        return T('desain.simpan', { data: data }, { batasMs: 120000 }).then(function (r) {
+      var terpakai = d.id ? Q('desain.list', {}, { ttl: 0, paksa: true }).then(function (l) { return (l.filter(function (x) { return x.id === d.id; })[0] || {}).terbit || 0; }, function () { return 0; }) : Promise.resolve(0);   // v1.4.9
+      terpakai.then(function (n) { return n ? tanyaDesainTerbit(n) : 'lama'; }).then(function (mode) { if (mode) kirim(mode === 'ikut'); });
+      var kirim = function (ikut) { sibuk(btn, function () {
+        return T('desain.simpan', { data: data, terbit_ikut: ikut }, { batasMs: 120000 }).then(function (r) {
           var baru = !d.id; st.ed = { id: r.id, d: r, pilih: ed.pilih, ubah: false };
           Toast.sukses('Desain tersimpan.');
           if (baru) { HST['#/sertifikat-desain/' + r.id] = { ed: st.ed }; location.replace('#/sertifikat-desain/' + r.id); } else ctx.segarkan();
         }, tampilGalat);
-      });
+      }); };
     };
   });
 }

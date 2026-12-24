@@ -395,7 +395,10 @@ function pasLembar(el, hMm, mMm) {
     var isi = lb.firstElementChild; if (!isi || !isi.classList.contains('lembar-isi')) return;
     isi.style.transform = ''; isi.style.width = '';
     var hL = Number(lb.getAttribute('data-h')) || hMm, pxPerMm = lb.clientHeight / hL, tersedia = (hL - 2 * mMm - 5) * pxPerMm, tinggi = isi.scrollHeight;
-    if (tinggi > tersedia + 1) { var s = Math.max(0.55, tersedia / tinggi); isi.style.width = (100 / s) + '%'; isi.style.transform = 'scale(' + s.toFixed(4) + ')'; }
+    if (tinggi <= tersedia + 1) return;
+    /* v1.4.9: kop gambar selebar kertas ikut meninggi saat isi dilebarkan → ukur ulang sampai benar-benar muat */
+    for (var s = 1, n = 0; n < 12 && s > 0.55 && tinggi * s > tersedia + 1; n++) { s = Math.max(0.55, s * tersedia / (tinggi * s)); isi.style.width = (100 / s) + '%'; tinggi = isi.scrollHeight; }
+    isi.style.transform = 'scale(' + s.toFixed(4) + ')';
   });
 }
 /** v1.3.0: pilihan stempel di bilah cetak bila menu Stempel berisi lebih dari satu stempel */
@@ -467,6 +470,7 @@ var Cetak = {
       Berkas.pasang(el);
     };
     var simpanPosisi = debounce(function () { var p = posisi(); T('cetak.posisiStempel', { dok: o.ttd.dok, x: p.x, y: p.y, w: p.w }, { diam: true }).then(function (semua) { App.setting.POSISI_STEMPEL = JSON.stringify(semua); }, function () { }); }, 600);
+    var pasUlang = null;
     var gambar = function () {
       var u = ukuran(), w = u.w, h = u.h, m = u.m;
       st.lebarIsi = w - 2 * m; st.tinggiIsi = h - 2 * m;
@@ -491,7 +495,9 @@ var Cetak = {
       terapkanGayaCetak($('.cetak-area', el), st.gaya);
       var ukTtd = $('[data-ukuran-ttd]', el); if (ukTtd) ukTtd.hidden = !$('.cetak-area [data-titik-stempel] img, .cetak-area img.ttd-gbr', el);   // v1.4.3
       Berkas.pasang(el);
-      if (!o.tanpaPas) { pasLembar(el, h, m); $$('.lembar img', el).forEach(function (im) { if (!im.complete) im.addEventListener('load', function () { pasLembar(el, h, m); geserTitik(); }, { once: true }); }); }
+      /* v1.4.9: gambar kop/logo/tanda tangan dari Drive baru punya src setelah berkasnya diunduh → ukur ulang setiap gambar selesai dimuat (dulu isi bawah bisa terpotong) */
+      pasUlang = o.tanpaPas ? null : function () { pasLembar(el, h, m); geserTitik(); };
+      if (pasUlang) { pasLembar(el, h, m); if (!el._dengarGambar) { el._dengarGambar = true; $('.cetak-area', el).addEventListener('load', function () { if (pasUlang) pasUlang(); }, true); } }
       pasangTtdLepas();
       pasangStempel();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(geserTitik);
@@ -518,7 +524,7 @@ var Cetak = {
     el.addEventListener('input', function (e) {
       var k = e.target.getAttribute('data-g'); if (!k) return;
       var lbl = $('[data-gv="' + k + '"]', el);
-      if (k === 'logo' || k === 'ttd') { st.gaya[k] = Number(e.target.value) / 100; $$('[data-g="' + k + '"]', el).forEach(function (x) { if (x !== e.target) x.value = e.target.value; }); $$('[data-gv="' + k + '"]', el).forEach(function (x) { x.textContent = e.target.value + '%'; }); terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
+      if (k === 'logo' || k === 'ttd') { st.gaya[k] = Number(e.target.value) / 100; $$('[data-g="' + k + '"]', el).forEach(function (x) { if (x !== e.target) x.value = e.target.value; }); $$('[data-gv="' + k + '"]', el).forEach(function (x) { x.textContent = e.target.value + '%'; }); terapkanGayaCetak($('.cetak-area', el), st.gaya, true); if (pasUlang) pasUlang(); }
       else if (k === 'stempel') { if (lbl) lbl.textContent = e.target.value + ' mm'; var ps = posisi(); st.posStempel = { x: ps.x, y: ps.y, w: Number(e.target.value) }; $$('.stempel-lap', el).forEach(function (x) { x.style.width = e.target.value + 'mm'; }); var us = $('[data-o=stempelW]', el); if (us) us.value = e.target.value; simpanPosisi(); }
       else if (k === 'warna') { st.gaya.warna = e.target.value; var c = $('[data-g=warnaAsli]', el); if (c) c.checked = false; terapkanGayaCetak($('.cetak-area', el), st.gaya, true); }
     });

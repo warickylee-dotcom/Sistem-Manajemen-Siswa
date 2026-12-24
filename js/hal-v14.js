@@ -224,17 +224,17 @@ function tabAbsenFoto(el, d, ctx, idp) {
 /** Kamera di dalam jendela: kamera belakang (bisa ganti), atau pilih foto dari galeri. → Promise<{data, lok}|null> */
 function kameraAbsen(judul) {
   return new Promise(function (ok) {
-    var stream = null, depan = false, hasil = null, lok = null, beres = false;
+    var stream = null, depan = false, hasil = null, lok = null, beres = false, tertutup = false, urut = 0;   /* v1.5.0: kamera yang siap terlambat langsung dimatikan */
     var m = Modal.buka({ judul: judul, isi: '<div class="af-kamera"><video playsinline autoplay muted></video><img alt="Foto" hidden><div class="af-pesan">Menyalakan kamera…</div></div>' +
       '<div class="baris bungkus mt8" style="gap:8px;justify-content:center"><button class="btn btn-garis kecil" data-k="balik">' + ik('switch-camera', 's14') + ' Ganti kamera</button><label class="btn btn-garis kecil" style="cursor:pointer">' + ik('image-up', 's14') + ' Pilih dari galeri<input type="file" accept="image/*" capture="environment" hidden data-k="berkas"></label></div><p class="redup kecil tengah mt8" data-k="lok">Mencari lokasi…</p>',
       kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-garis" data-k="ulang" hidden>Ulangi</button><button class="btn btn-emas" data-k="jepret">' + ik('camera', 's16') + ' Ambil foto</button><button class="btn btn-emas" data-k="pakai" hidden>' + ik('save', 's16') + ' Simpan absen</button>',
-      saatTutup: function () { henti(); if (!beres) ok(null); } });
+      saatTutup: function () { tertutup = true; henti(); if (!beres) ok(null); } });
     var vid = $('video', m.el), img = $('.af-kamera img', m.el), pesan = $('.af-pesan', m.el);
-    var henti = function () { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
+    var henti = function () { urut++; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
     var nyala = function () {
-      henti(); pesan.hidden = false; pesan.textContent = 'Menyalakan kamera…';
+      henti(); var giliran = urut; pesan.hidden = false; pesan.textContent = 'Menyalakan kamera…';
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { pesan.textContent = 'Kamera tidak tersedia di peramban ini. Pakai "Pilih dari galeri".'; return; }
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: depan ? 'user' : 'environment', width: { ideal: 1280 } }, audio: false }).then(function (s) { stream = s; vid.srcObject = s; pesan.hidden = true; }, function () { pesan.textContent = 'Izin kamera ditolak. Nyalakan izin kamera atau pakai "Pilih dari galeri".'; });
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: depan ? 'user' : 'environment', width: { ideal: 1280 } }, audio: false }).then(function (s) { if (tertutup || giliran !== urut) { s.getTracks().forEach(function (t) { t.stop(); }); return; } stream = s; vid.srcObject = s; pesan.hidden = true; }, function () { if (giliran !== urut) return; pesan.textContent = 'Izin kamera ditolak. Nyalakan izin kamera atau pakai "Pilih dari galeri".'; });
     };
     var tampil = function (data) { hasil = data; img.src = data; img.hidden = false; vid.hidden = true; pesan.hidden = true; henti(); $('[data-k=jepret]', m.el).hidden = true; $('[data-k=pakai]', m.el).hidden = false; $('[data-k=ulang]', m.el).hidden = false; };
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { lok = p.coords; var t = $('[data-k=lok]', m.el); if (t) t.textContent = 'Lokasi perangkat ± ' + Math.round(lok.accuracy) + ' m'; }, function () { var t = $('[data-k=lok]', m.el); if (t) t.textContent = 'Lokasi tidak didapat — absen tetap bisa disimpan.'; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });

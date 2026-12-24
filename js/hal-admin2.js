@@ -390,21 +390,28 @@ Router.daftar('sertifikat', {
       if (ctx.basi()) return;
       var d = h[0];
       ctx.el.innerHTML = tabSertifikat('sertifikat') + '<div class="kartu tipis"><div class="saring"><select class="inp" id="pilih-prog">' + opsiProgram(h[1], idp) + '</select></div></div>' +
-        '<div class="judul-hal"><h2>Sertifikat</h2><span class="hitung">' + d.filter(function (x) { return x.nomor; }).length + ' terbit</span><div class="kanan-aksi"><span class="redup kecil">Pola nomor: ' + esc(App.set('POLA_SERTIFIKAT') || '{urut4}/{kode}/{tahun}') + '</span></div></div><div id="tbl"></div><div id="bilah"></div>';
+        '<div class="judul-hal"><h2>Sertifikat</h2><span class="hitung">' + d.filter(function (x) { return x.nomor; }).length + ' terbit</span><div class="kanan-aksi"><span class="redup kecil" title="Format nomor bisa diatur per desain (studio) dan dikonfirmasi per program saat menerbitkan.">Pola umum: ' + esc(App.set('POLA_SERTIFIKAT') || '{urut4}/{kode}/{tahun}') + '</span><button class="btn btn-garis kecil" id="srt-batal">Dibatalkan</button></div></div><div id="tbl"></div><div id="bilah"></div>';
+      $('#srt-batal', ctx.el).onclick = function () { daftarBatalSertifikat(idp, function () { ctx.segarkan(); }); };   // v1.4.9
       $('#pilih-prog', ctx.el).onchange = function () { location.hash = '#/sertifikat' + (this.value ? '?program=' + this.value : ''); };
       var gambar = function () {
         $('#tbl', ctx.el).innerHTML = tabel({ baris: d, hal: st.hal, pilih: st.pilih, idKey: 'id_pendaftaran', satuan: 'peserta', kosong: kosong('award', 'Belum ada peserta lulus', 'Ubah status peserta menjadi Lulus di halaman program untuk menerbitkan sertifikat.'),
           kolom: [{ label: 'Nama', render: function (r) { return '<span class="utama">' + namaKlik(r.nama, r.id_siswa) + '</span><span class="sub">' + esc(r.program) + '</span>'; } }, { label: 'JP', k: 'jp' }, { label: 'Uji kompetensi', render: function (r) { return r.uji_hasil ? pill(r.uji_hasil) : '–'; } },
-            { label: 'Nomor', render: function (r) { return r.nomor ? '<b>' + esc(r.nomor) + '</b><span class="sub">' + fTgl(r.tanggal_terbit, 'pendek') + '</span>' : '<span class="redup">Belum terbit</span>'; } }, { label: 'Status', render: function (r) { return pill(r.nomor ? 'Terbit' : 'Draf'); } },
-            { label: 'Aksi', kls: 'aksi', render: function (r) { return r.nomor ? '<button class="aksi-pil" data-cetak="' + r.id_pendaftaran + '">Cetak</button>' : ''; } }] });
+            { label: 'Nomor', render: function (r) { return r.nomor ? '<b>' + esc(r.nomor) + '</b><span class="sub">' + fTgl(r.tanggal_terbit, 'pendek') + (r.desain ? ' · ' + esc(r.desain) : '') + '</span>' : '<span class="redup">Belum terbit</span>'; } }, { label: 'Status', render: function (r) { return pill(r.nomor ? 'Terbit' : 'Draf'); } },
+            { label: 'Aksi', kls: 'aksi', render: function (r) { return r.nomor ? '<button class="aksi-pil" data-cetak="' + r.id_pendaftaran + '">Cetak</button>' + (Sesi.boleh('sertifikat.terbit') ? ' <button class="aksi-pil" data-ubah-srt="' + r.id_pendaftaran + '">Ubah</button> <button class="aksi-pil merah" data-batal-srt="' + r.id_pendaftaran + '">Batalkan</button>' : '') : ''; } }] });
         var n = st.pilih.size, belum = Array.from(st.pilih).filter(function (i) { return !d.filter(function (x) { return x.id_pendaftaran === i; })[0].nomor; });
-        $('#bilah', ctx.el).innerHTML = n ? '<div class="bilah-pilih"><b>' + n + ' dipilih</b>' + (Sesi.boleh('sertifikat.terbit') && belum.length ? '<button class="btn btn-emas kecil" data-b="terbit">' + ik('award', 's16') + ' Terbitkan ' + belum.length + '</button>' : '') + '<button class="btn btn-hantu kecil" data-b="cetak">' + ik('printer', 's16') + ' Cetak terpilih</button><button class="btn btn-hantu ikon kecil" data-b="batal">' + ik('x', 's16') + '</button></div>' : '';
+        $('#bilah', ctx.el).innerHTML = n ? '<div class="bilah-pilih"><b>' + n + ' dipilih</b>' + (Sesi.boleh('sertifikat.terbit') && belum.length ? '<button class="btn btn-emas kecil" data-b="terbit">' + ik('award', 's16') + ' Terbitkan ' + belum.length + '</button>' : '') + '<button class="btn btn-hantu kecil" data-b="cetak">' + ik('printer', 's16') + ' Cetak terpilih</button>' + (Sesi.boleh('sertifikat.terbit') && n > belum.length ? '<button class="btn btn-hantu kecil" data-b="desain">Ganti desain</button><button class="btn btn-hantu kecil" data-b="batalkan">Batalkan / hapus</button>' : '') + '<button class="btn btn-hantu ikon kecil" data-b="batal" aria-label="Batal pilih">' + ik('x', 's16') + '</button></div>' : '';
       };
       gambar(); ikatTabel($('#tbl', ctx.el), st, { gambar: gambar });
       ctx.el.addEventListener('click', function (e) {
         var c = e.target.closest('[data-cetak]'); if (c) cetakSertifikat([c.getAttribute('data-cetak')]);
+        var baris = function (i) { return d.filter(function (x) { return x.id_pendaftaran === i; })[0]; }, selesai = function () { st.pilih.clear(); ctx.segarkan(); };   // v1.4.9
+        var us = e.target.closest('[data-ubah-srt]'); if (us) { dialogUbahSertifikat(us.getAttribute('data-ubah-srt'), selesai); return; }
+        var bs = e.target.closest('[data-batal-srt]'); if (bs) { dialogBatalSertifikat([baris(bs.getAttribute('data-batal-srt'))], selesai); return; }
         var b = e.target.closest('[data-b]'); if (!b) return; var a = b.getAttribute('data-b');
         if (a === 'batal') { st.pilih.clear(); gambar(); }
+        var terbit = Array.from(st.pilih).map(baris).filter(function (x) { return x && x.nomor; });
+        if (a === 'desain') dialogDesainSertifikat(terbit.map(function (x) { return x.id_pendaftaran; }), selesai);
+        if (a === 'batalkan') dialogBatalSertifikat(terbit, selesai);
         if (a === 'cetak') cetakSertifikat(Array.from(st.pilih).filter(function (i) { return d.filter(function (x) { return x.id_pendaftaran === i; })[0].nomor; }));
         if (a === 'terbit' && typeof dialogTerbitSertifikat === 'function') { dialogTerbitSertifikat(Array.from(st.pilih).map(function (i) { return d.filter(function (x) { return x.id_pendaftaran === i; })[0]; }), function () { st.pilih.clear(); ctx.segarkan(); }); return; }   // v1.4.7: konfirmasi format nomor
         if (a === 'terbit') sibuk(b, function () { return T('sertifikat.terbitkan', { ids: Array.from(st.pilih) }).then(function (r) { Toast.sukses(r.terbit + ' sertifikat terbit' + (r.dilewati ? ', ' + r.dilewati + ' dilewati (belum Lulus)' : '') + '.'); st.pilih.clear(); ctx.segarkan(); }, tampilGalat); });

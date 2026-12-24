@@ -21,7 +21,13 @@ Router.daftar('login', {
         var lama = brandingTersimpan(); try { localStorage.setItem('smsp_branding', JSON.stringify(b)); } catch (e) { }
         if (!lama || hashData(lama) !== hashData(b)) {
           App.terapkanSetting(b.setting); var f = $('#login-wadah');
-          if (f && $('#f-masuk')) {        // gambar ulang tanpa menghapus isian yang sedang diketik
+          if (f && $('#f-masuk') && ($('#lg-u').value || $('#lg-p').value || $('#f-masuk .memuat'))) {
+            /* v1.5.0: pengguna sudah mengisi / sedang masuk → formulir tidak disentuh, hanya panel, logo & nama yang diperbarui. Dulu formulir
+               diganti seluruhnya: tekanan tombol Masuk bisa hilang dan pesan "password salah" tidak tampil. */
+            var baru = document.createElement('div'); baru.innerHTML = loginHtml(b);
+            [['.login-panel'], ['.merek']].forEach(function (x) { var n = $(x[0], baru), l = $(x[0], f); if (n && l) l.replaceWith(n); });
+            f.style.cssText = $('.login-hal', baru).style.cssText; $('.login-kartu', f).className = $('.login-kartu', baru).className;
+          } else if (f && $('#f-masuk')) {        // gambar ulang tanpa menghapus isian yang sedang diketik
             var u = $('#lg-u').value, pw = $('#lg-p').value, fok = document.activeElement && document.activeElement.id;
             f.outerHTML = loginHtml(b); ikatLogin(document);
             $('#lg-u').value = u; $('#lg-p').value = pw; var x = fok && document.getElementById(fok); if (x) x.focus();
@@ -326,10 +332,15 @@ function formulirPublik(ctx, L, token) {
     sibuk(this, function () {
       return T('publik.daftar', { token: token, data: data, idem: st.idem }, { batasMs: 120000 }).then(function (h) {
         try { localStorage.removeItem(kunciDraf); } catch (e) { }
+        var noRef = st.idem; delete HST[location.hash]; Object.keys(st).forEach(function (k) { delete st[k]; }); st.l = 0;   // v1.5.0: pendaftar berikutnya di perangkat yang sama mulai dari awal dengan nomor referensi baru
         $('.bilah-bawah').remove();
-        $('#lk-isi', ctx.el).innerHTML = '<div class="kosong"><div class="ilust" style="background:var(--t-hijau);color:var(--c-hijau)">' + ik('circle-check', 's48') + '</div><h3>' + (h.status === 'ditinjau' ? 'Data sedang diperiksa' : 'Pendaftaran berhasil') + '</h3><p>' + esc(h.pesan) + '</p>' + (h.akun ? '<div class="pita-info" style="text-align:left;max-width:480px;margin:16px auto">' + ik('user-round') + '<span>' + esc(h.akun) + '</span></div>' : '') + '<p class="kecil redup">Nomor referensi: ' + esc(st.idem.toUpperCase()) + '</p></div>';
+        $('#lk-isi', ctx.el).innerHTML = '<div class="kosong"><div class="ilust" style="background:var(--t-hijau);color:var(--c-hijau)">' + ik('circle-check', 's48') + '</div><h3>' + (h.status === 'ditinjau' ? 'Data sedang diperiksa' : 'Pendaftaran berhasil') + '</h3><p>' + esc(h.pesan) + '</p>' + (h.akun ? '<div class="pita-info" style="text-align:left;max-width:480px;margin:16px auto">' + ik('user-round') + '<span>' + esc(h.akun) + '</span></div>' : '') + '<p class="kecil redup">Nomor referensi: ' + esc(noRef.toUpperCase()) + '</p></div>';
         $('#lk', ctx.el).innerHTML = langkah.map(function (n) { return '<div class="selesai"><i>' + ik('check', 's16') + '</i>' + esc(n) + '</div>'; }).join('');
-      }, function (er) { if (er.fields) { var langkahGalat = ins ? 0 : (Object.keys(er.fields).some(function (k) { return sp.biodata.some(function (s) { return s.k === k; }); }) ? 0 : 1); st.l = langkahGalat; gambar(); F.galat($('#lk-isi', ctx.el), er); } else tampilGalat(er); });
+      }, function (er) { if (er.fields) {
+        /* v1.5.0: buka langkah tempat isian yang salah berada */
+        var urut = ins ? [specIns, specIns2] : [sp.biodata, sp.alamat, sp.pendidikan, sp.cv], kunciG = Object.keys(er.fields), langkahGalat = -1;
+        urut.forEach(function (spx, i) { if (langkahGalat < 0 && kunciG.some(function (k) { return spx.some(function (s) { return s.k === k; }) || (!ins && ((i === 1 && /^kontak_darurat/.test(k)) || (i === 2 && /^riwayat_kerja/.test(k)))); })) langkahGalat = i; });
+        st.l = langkahGalat < 0 ? st.l : langkahGalat; gambar(); F.galat($('#lk-isi', ctx.el), er); } else tampilGalat(er); });
     });
   };
   gambar();
@@ -343,7 +354,7 @@ Router.daftar('verifikasi', {
     return Q('publik.verifikasi', { kode: kode }, { ttl: 0 }).then(function (v) {
       var baris = function (l, n) { return n ? '<div class="baris antara" style="padding:10px 0;border-bottom:1px dashed var(--c-garis)"><span class="redup">' + l + '</span><b class="kanan">' + esc(n) + '</b></div>' : ''; };
       ctx.el.innerHTML = '<div class="login-hal"><div class="kartu" style="max-width:480px;width:100%;position:relative;z-index:1"><div class="tengah"><div class="ilust" style="width:84px;height:84px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (v.valid ? 'var(--t-hijau);color:var(--c-hijau)' : 'var(--t-merah);color:var(--c-merah)') + '">' + ik(v.valid ? 'badge-check' : 'shield-x', 's48') + '</div>' +
-        '<h2>' + (v.valid ? esc(v.jenis) + ' asli' : 'Tidak terverifikasi') + '</h2><p class="redup">' + (v.valid ? 'Data ini tercatat di sistem ' + esc(v.penerbit) + '.' : 'Kode tidak cocok dengan data mana pun. Dokumen mungkin dipalsukan atau salah ketik.') + '</p></div>' +
+        '<h2>' + (v.valid ? esc(v.jenis) + ' asli' : v.batal ? esc(v.jenis) + ' dibatalkan' : 'Tidak terverifikasi') + '</h2><p class="redup">' + (v.valid ? 'Data ini tercatat di sistem ' + esc(v.penerbit) + '.' : v.batal ? 'Nomor <b>' + esc(v.nomor) + '</b> pernah diterbitkan ' + esc(v.penerbit) + ', tetapi sudah dibatalkan pada ' + fTgl(v.tanggal_batal) + ' dan tidak berlaku lagi.' : 'Kode tidak cocok dengan data mana pun. Dokumen mungkin dipalsukan atau salah ketik.') + '</p></div>' +
         (v.valid ? '<div class="mt16">' + baris('Nomor', v.nomor) + baris('Nama', v.nama) + baris('Program', v.program) + baris('Jam Pelatihan', v.jp ? v.jp + ' JP' : '') + baris('Invoice', v.invoice) + baris('Pembayaran ke-', v.pembayaran_ke) + baris('Jumlah', v.jumlah) + baris('Tanggal', v.tanggal ? fTgl(v.tanggal) : '') + '</div>' : '') + '</div></div>';
     });
   }

@@ -37,12 +37,13 @@ function dialogTerbitSertifikat(baris, sesudah) {
       daftar.map(function (g, i) {
         return '<div class="ts-prog" data-ts="' + i + '"><div class="baris antara" style="gap:8px;flex-wrap:wrap"><b class="potong tumbuh">' + esc(g.nama || 'Program') + '</b><span class="chip">' + g.ids.length + ' peserta</span></div>' +
           '<div class="redup kecil">' + tglInfo(g) + '</div>' +
+          '<div class="isian"><label for="ts-desain-' + i + '">Desain sertifikat</label><select class="inp" id="ts-desain-' + i + '" data-ts-desain="' + i + '"><option value="*">Sesuai pilihan program</option></select></div>' +
           '<div class="isian"><label for="ts-pola-' + i + '">Format nomor sertifikat</label><input class="inp" id="ts-pola-' + i + '" data-ts-pola="' + i + '" spellcheck="false" autocomplete="off" placeholder="{nomor}/Cert/L/KODE/{bulan}/{tahun}"></div>' +
           '<div class="baris bungkus" style="gap:6px">' + [['{nomor}', 'Nomor urut'], ['{bulan}', 'Bulan Romawi'], ['{tahun}', 'Tahun'], ['{kode}', 'Singkatan kejuruan']].map(function (t) { return '<button type="button" class="sisip" data-ts-sisip="' + i + '" data-token="' + t[0] + '" title="' + t[1] + '">' + t[0] + '</button>'; }).join('') + '</div>' +
           '<div class="kecil">Nomor berikutnya: <b data-ts-contoh="' + i + '" class="ts-contoh">memuat…</b></div>' +
           '<label class="cek kecil"><input type="checkbox" data-ts-simpan="' + i + '" checked> Simpan format ini untuk program ini</label></div>';
       }).join('') + '</div>',
-    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="ts-ok">' + ik('award', 's16') + ' Terbitkan ' + belum.length + '</button>' });
+    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-garis" id="ts-pra">' + ik('eye', 's16') + ' Pratinjau</button><button class="btn btn-emas" id="ts-ok">' + ik('award', 's16') + ' Terbitkan ' + belum.length + '</button>' });
   var isi = $('#ts-isi', m.el), galat = {};
   var contoh = function (i) {
     var g = daftar[i], inp = $('[data-ts-pola="' + i + '"]', isi), out = $('[data-ts-contoh="' + i + '"]', isi), v = inp.value;
@@ -51,10 +52,28 @@ function dialogTerbitSertifikat(baris, sesudah) {
     }, function (er) { if (inp.value !== v) return; galat[i] = er.message; out.textContent = er.message; out.classList.add('merah'); });
   };
   var tunda = {};
+  /* v1.4.9: tanggal terbit, desain, dan pratinjau sebelum terbit */
+  isi.insertAdjacentHTML('afterbegin', '<div class="isian" style="max-width:260px"><label for="ts-tgl">Tanggal terbit</label><input class="inp" type="date" id="ts-tgl" value="' + hariIni() + '"></div>');
+  Q('desain.list', {}).then(function (l) { $$('[data-ts-desain]', isi).forEach(function (x) { x.innerHTML = opsiDesain(l, '*', [['*', 'Sesuai pilihan program']]); }); }, function () { });
+  var data = function (g, i) {
+    var o = { ids: g.ids, pola: $('[data-ts-pola="' + i + '"]', isi).value.trim(), tanggal: $('#ts-tgl', isi).value }, v = $('[data-ts-desain="' + i + '"]', isi).value;
+    if (v !== '*') o.id_desain = v; return o;
+  };
+  $('#ts-pra', m.el).onclick = function () {
+    var btn = this;
+    sibuk(btn, function () {
+      return Promise.all(daftar.map(function (g, i) { return API.panggil('sertifikat.pratinjau', data(g, i)); })).then(function (h) {
+        var r = { sertifikat: [], desain: {} }; h.forEach(function (x) { r.sertifikat = r.sertifikat.concat(x.sertifikat); Object.assign(r.desain, x.desain); });
+        return cetakSertifikat([], { pratinjau: r });
+      }).catch(tampilGalat);
+    });
+  };
   daftar.forEach(function (g, i) {
     API.panggil('sertifikat.nomor', { id_program: g.id }, { diam: true }).then(function (r) {
       var inp = $('[data-ts-pola="' + i + '"]', isi); if (!inp) return; inp.value = r.pola; $('[data-ts-contoh="' + i + '"]', isi).textContent = r.contoh;
       if (r.pola_program) $('[data-ts-simpan="' + i + '"]', isi).closest('label').insertAdjacentHTML('beforeend', ' <span class="redup">(format program ini sudah tersimpan)</span>');
+      var asal = { program: 'format yang tersimpan untuk program ini', desain: 'format desain sertifikat' + (r.desain ? ' "' + r.desain + '"' : ''), umum: 'pola umum di Pengaturan → Tagihan & Nomor' }[r.sumber];   // v1.4.8
+      if (asal) inp.closest('.isian').insertAdjacentHTML('beforeend', '<span class="redup kecil">Diambil dari ' + esc(asal) + '.</span>');
     }, function (er) { var out = $('[data-ts-contoh="' + i + '"]', isi); if (out) { out.textContent = er.message; out.classList.add('merah'); } });
   });
   isi.addEventListener('input', function (e) {
@@ -77,7 +96,7 @@ function dialogTerbitSertifikat(baris, sesudah) {
     sibuk(btn, function () {
       return daftar.reduce(function (pr, g, i) {
         return pr.then(function () {
-          return T('sertifikat.terbitkan', { ids: g.ids, pola: $('[data-ts-pola="' + i + '"]', isi).value.trim(), simpan_pola: $('[data-ts-simpan="' + i + '"]', isi).checked }, { batasMs: 120000 })
+          return T('sertifikat.terbitkan', Object.assign(data(g, i), { simpan_pola: $('[data-ts-simpan="' + i + '"]', isi).checked }), { batasMs: 120000 })
             .then(function (r) { tot.terbit += r.terbit || 0; tot.dilewati += r.dilewati || 0; });
         });
       }, Promise.resolve()).then(function () {
