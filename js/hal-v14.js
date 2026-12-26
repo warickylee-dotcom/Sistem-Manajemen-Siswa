@@ -128,6 +128,7 @@ Router.daftar('tes', {
     if (!token) { gagal('Link tes tidak lengkap.'); return; }
     return Q('publik.tes', { token: token }, { ttl: 0, paksa: true }).then(function (t) {
       if (ctx.basi()) return;
+      ctx.nanti(logoPublik);   // v1.6.1
       var bisa = (t.status === 'Ditugaskan' || t.status === 'Berjalan') && t.aktif;
       ctx.el.innerHTML = '<div class="publik"><div class="publik-kepala"><div class="sb-logo" style="border:1px solid var(--c-garis)"><img alt="" src="assets/logo.png"></div><div class="tumbuh"><div class="redup kecil">' + esc(t.perusahaan) + ' · Psikotes</div><h2 style="margin:2px 0 0">' + esc(t.paket) + '</h2></div></div>' +
         '<section class="kartu" style="max-width:640px;margin:0 auto"><div class="baris antara" style="flex-wrap:wrap;gap:8px"><div><div class="redup kecil">Peserta</div><h3 style="margin:2px 0">' + esc(t.nama) + '</h3>' + (t.program ? '<div class="redup kecil">' + esc(istilah('PROGRAM')) + ': ' + esc(t.program) + '</div>' : '') + '</div>' + pill(t.status === 'Selesai' ? 'Selesai' : t.status === 'Berjalan' ? 'Berjalan' : t.status === 'Ditugaskan' ? 'Menunggu' : 'Kedaluwarsa') + '</div>' +

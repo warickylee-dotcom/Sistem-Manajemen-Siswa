@@ -64,6 +64,7 @@ var StudioJembatan = window.StudioJembatan = {
     if (peran === 'UMUM') {
       if (a === 'publik.link') return Promise.resolve(contohLink(p.token || ''));
       if (a === 'publik.verifikasi') return Promise.resolve({ valid: true, jenis: 'Sertifikat', nomor: '001/CONTOH/2026', nama: 'Rina Kusuma', program: 'Teknisi Listrik Industri', jp: 160, tanggal: App.sekarang().ymd, penerbit: App.set('NAMA_PERUSAHAAN') });
+      if (a === 'publik.logo') return this.asli(a, p);
       if (a === 'publik.branding') return this.asli(a, p).then(function (b) { b = salinS(b); if (b && b.setting) b.setting.GOOGLE_CLIENT_ID = ''; return b; });
       return this.tolak('Tidak tersedia di pratinjau.');
     }

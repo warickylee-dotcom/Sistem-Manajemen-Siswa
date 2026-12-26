@@ -64,7 +64,7 @@ var Shell = {
       try { localStorage.setItem('smsp_menu_tutup', tutup ? 'ya' : 'tidak'); } catch (x) { }
       window.dispatchEvent(new Event('resize'));
     };
-    document.addEventListener('click', function (e) { var sb = $('#sb'); if (sb && sb.classList.contains('buka') && !e.target.closest('#sb')) sb.classList.remove('buka'); });
+    if (!Shell._tutupLaci) { Shell._tutupLaci = 1; document.addEventListener('click', function (e) { var sb = $('#sb'); if (sb && sb.classList.contains('buka') && !e.target.closest('#sb')) sb.classList.remove('buka'); }); }
     $('#sb').addEventListener('click', function (e) { if (e.target.closest('a')) $('#sb').classList.remove('buka'); });
     var nav = $('.sb-menu'), ujung = function () { nav.classList.toggle('ujung', nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 4); };
     if (Shell._navGulir) nav.scrollTop = Shell._navGulir;   // posisi menu tetap walau kerangka digambar ulang
@@ -82,6 +82,26 @@ var Shell = {
     $('#btn-akun').onclick = function (e) { e.stopPropagation(); Shell.menuAkun(this); };
     var cg = $('#cari-global'); if (cg) cg.onsubmit = function (e) { e.preventDefault(); var q = this.q.value.trim(); if (q) Router.ke('#/cari?q=' + encodeURIComponent(q)); };
     this.mulaiJam();
+  },
+  /** v1.6.1: boot terbaru dari server. Menu & lencana diperbarui di tempat; halaman yang sedang diisi TIDAK digambar ulang
+   *  (dulu, saat lencana berubah, formulir yang sedang diketik kembali kosong). */
+  bootBaru: function (b) {
+    var l = Sesi.boot; if (!l) return Sesi.terapkanBoot(b);
+    var sama = function (f) { return hashData(f(b) || 0) === hashData(f(l) || 0); };
+    var izin = sama(function (x) { return x.me.izin; }) && sama(function (x) { return x.me.role; }), setelan = sama(function (x) { return x.setting; }) && sama(function (x) { return x.studio; });
+    var kerangka = setelan && izin && sama(function (x) { return x.menu; }) && sama(function (x) { return x.peringatan; }) && sama(function (x) { return [x.me.nama, x.me.foto, x.me.roleNama, x.server.versi]; }), lencana = sama(function (x) { return x.badge; });
+    Sesi.terapkanBoot(b); if (this.tata !== 'admin') return;
+    if (!kerangka) this.gambarKerangka();
+    else if (!lencana) $$('.sb-menu a[data-menu]').forEach(function (a) { var n = (b.badge || {})[a.getAttribute('data-menu')], c = $('.lencana', a); if (!n) { if (c) c.remove(); return; } if (!c) { c = document.createElement('b'); c.className = 'lencana'; a.appendChild(c); } c.textContent = n; });
+    if (!setelan || !izin) Router.segarkanDiam();
+  },
+  /** Bangun ulang menu & bilah atas, isi halaman dipindahkan utuh (isian, posisi gulir, dan kursor tetap) */
+  gambarKerangka: function () {
+    var isi = $('#isi'); if (!isi) return; var anak = [].slice.call(isi.childNodes), y = isi.scrollTop, f = document.activeElement, dalam = f && isi.contains(f) ? f : null, jd = ($('#judul-hal') || {}).textContent, sb = ($('#sub-hal') || {}).textContent, dari = null, ke = null;
+    if (dalam) try { dari = dalam.selectionStart; ke = dalam.selectionEnd; } catch (e) { }
+    this.tata = null; this.pasang('admin'); var baru = $('#isi'); anak.forEach(function (n) { baru.appendChild(n); }); baru.scrollTop = y;
+    this.judul(jd || '', sb || ''); this.aktifkanMenu(Router.urai().id);
+    if (dalam) { dalam.focus({ preventScroll: true }); if (dari !== null) try { dalam.setSelectionRange(dari, ke); } catch (e) { } }
   },
   judul: function (j, sub) { var a = $('#judul-hal'); if (a) { a.textContent = j; $('#sub-hal').textContent = sub || ''; } document.title = (j ? j + ' · ' : '') + (App.set('NAMA_APLIKASI') || 'Sistem Manajemen Siswa'); },
   aktifkanMenu: function (id) {
@@ -140,7 +160,7 @@ document.addEventListener('click', function (e) {
 });
 function logoHtml(besar) {
   var b = Sesi.boot, s = (b && b.setting) || App.setting;
-  return s.LOGO ? '<img alt="Logo" data-berkas="' + esc(s.LOGO) + '" src="assets/logo.png">' : '<img alt="Logo" src="assets/logo.png">';
+  return s.LOGO ? '<img alt="Logo" data-berkas="' + esc(s.LOGO) + '" src="' + ((Berkas.c[s.LOGO] || {}).data || 'assets/logo.png') + '">' : '<img alt="Logo" src="assets/logo.png">';
 }
 function avatarBesar(nama, foto, px) { return '<span class="av" style="width:' + px + 'px;height:' + px + 'px;font-size:' + Math.round(px / 3) + 'px;box-shadow:0 0 0 3px var(--c-aksen)"' + (foto ? ' data-berkas="' + esc(foto) + '"' : '') + '>' + esc(inisial(nama)) + '</span>'; }
 function avatar(nama, foto, kls) { return '<span class="av ' + (kls || '') + '"' + (foto ? ' data-berkas="' + esc(foto) + '"' : '') + '>' + esc(inisial(nama)) + '</span>'; }

@@ -148,7 +148,11 @@ function pasangGoogle() {
 /** Ambil lebih dulu 3–5 menu teratas milik peran saat peramban senggang */
 function prefetchPeran() {
   var m = (Sesi.boot && Sesi.boot.menu) || [];
-  Data.prefetch(m.slice(0, 5).reduce(function (a, x) { var d = Hal[x.id]; return d && d.muat ? a.concat(d.muat({}, [])) : a; }, []));
+  var data = function (d) { return d.reduce(function (a, x) { var h = Hal[x.id]; return h && h.muat ? a.concat(h.muat({}, [])) : a; }, []); };
+  Data.prefetch(data(m.slice(0, 5)));
+  /* v1.6.1: setelah itu menu lainnya, dalam satu permintaan, saat pengguna diam. Dilewati di jaringan lambat / hemat data. */
+  var j = navigator.connection || {}; if (j.saveData || /2g/.test(j.effectiveType || '') || window.STUDIO_PRATINJAU) return;
+  clearTimeout(prefetchPeran.t); prefetchPeran.t = setTimeout(function () { if (Sesi.boot && document.visibilityState === 'visible') Data.prefetch(data(m.slice(5)).filter(function (x) { return !/^(audit|backup|ai|publik)\./.test(x[0]); }).slice(0, 20)); }, 6000);
 }
 
 /* ================= SPESIFIKASI FORMULIR SISWA (dipakai admin & publik) ================= */
@@ -236,8 +240,8 @@ Router.daftar('daftar', {
     if (!token) throw new Error('Link pendaftaran tidak lengkap.');
     return Q('publik.link', { token: token }, { ttl: 0 }).then(function (L) {
       document.title = 'Pendaftaran ' + L.judul;
-      if (L.status !== 'Aktif') { ctx.el.innerHTML = '<div class="publik">' + kepalaPublik(L) + '<div class="kartu">' + kosong('calendar-x', L.status === 'Ditutup' ? 'Link pendaftaran sudah ditutup' : 'Link pendaftaran tidak aktif', 'Hubungi admin bila Anda masih ingin mendaftar.', L.wa_admin ? '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(L.wa_admin, 'Halo admin, saya ingin bertanya tentang pendaftaran ' + L.judul) + '">' + ik('message-circle') + ' Hubungi Admin</a>' : '') + '</div></div>'; return; }
-      formulirPublik(ctx, L, token);
+      if (L.status !== 'Aktif') { ctx.nanti(logoPublik); ctx.el.innerHTML = '<div class="publik">' + kepalaPublik(L) + '<div class="kartu">' + kosong('calendar-x', L.status === 'Ditutup' ? 'Link pendaftaran sudah ditutup' : 'Link pendaftaran tidak aktif', 'Hubungi admin bila Anda masih ingin mendaftar.', L.wa_admin ? '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(L.wa_admin, 'Halo admin, saya ingin bertanya tentang pendaftaran ' + L.judul) + '">' + ik('message-circle') + ' Hubungi Admin</a>' : '') + '</div></div>'; return; }
+      formulirPublik(ctx, L, token); ctx.nanti(logoPublik);
     });
   }
 });

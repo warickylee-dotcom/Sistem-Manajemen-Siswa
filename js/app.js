@@ -12,13 +12,12 @@
     // F5 dengan sesi aktif: gambar dari boot tersimpan + cache SWR, 0 menunggu
     Sesi.terapkanBoot(bootLama); Data.pulihkanSesi(); Router.tampilkan(); cekGanti();
     API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
-      if (hashData(b.menu) !== hashData(bootLama.menu) || hashData(b.badge) !== hashData(bootLama.badge) || hashData(b.setting) !== hashData(bootLama.setting) || hashData(b.studio || 0) !== hashData(bootLama.studio || 0)) { Sesi.terapkanBoot(b); Shell.tata = null; Router.tampilkan({ diam: true }); }
-      else Sesi.terapkanBoot(b);
+      Shell.bootBaru(b); cekGanti();
     }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
   } else if (token) {
     // Tab baru dengan sesi yang masih berlaku: tidak perlu login ulang
     var r = Router.urai(); if (Hal[r.id] && Hal[r.id].publik) { Router.tampilkan(); return; }
-    var layarTunggu = '<div class="login-hal"><div style="position:relative;z-index:1;text-align:center"><div class="sb-logo" style="width:64px;height:64px;margin:0 auto 16px;border-radius:18px;box-shadow:var(--bayang)"><img alt="" src="assets/logo.png" style="width:52px;height:52px"></div><div class="sk" style="width:180px;height:12px;margin:0 auto"></div></div></div>';
+    var layarTunggu = '<div class="login-hal"><div style="position:relative;z-index:1;text-align:center"><div class="sb-logo" style="width:64px;height:64px;margin:0 auto 16px;border-radius:18px;box-shadow:var(--bayang)"><img alt="" src="' + ((brandingTersimpan() || {}).logo || 'assets/logo.png') + '" style="width:52px;height:52px;object-fit:contain"></div><div class="sk" style="width:180px;height:12px;margin:0 auto"></div></div></div>';
     var sambung = function () {
       $('#root').innerHTML = layarTunggu;
       Sesi.muatBoot().then(function () { Data.pulihkanSesi(); Router.tampilkan(); cekGanti(); prefetchPeran(); }, function (er) {
@@ -38,7 +37,7 @@
   (function cek() {
     var jeda = Date.now() - terakhirAktif > 120000 ? 900000 : 300000;
     setTimeout(function () {
-      if (Sesi.boot && document.visibilityState === 'visible') API.panggil('auth.boot', {}, { diam: true }).then(function (b) { var ubah = hashData(b.badge) !== hashData(Sesi.boot.badge); Sesi.terapkanBoot(b); if (ubah && Shell.tata === 'admin') { Shell.tata = null; Router.tampilkan({ diam: true }); } }).catch(function () { });
+      if (Sesi.boot && document.visibilityState === 'visible') API.panggil('auth.boot', {}, { diam: true }).then(function (b) { Shell.bootBaru(b); }).catch(function () { });
       cek();
     }, jeda);
   })();
