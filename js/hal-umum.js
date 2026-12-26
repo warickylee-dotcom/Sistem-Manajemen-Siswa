@@ -190,11 +190,12 @@ function specSiswa(master, opsional, untukAdmin) {
   };
 }
 /** v1.4.5: riwayat pendidikan, pengalaman kerja, dan keahlian instruktur/asesor (untuk CV) */
-function riwayatInsHtml(d, master) {
+function riwayatInsHtml(d, master, atur) {
+  var uc = StudioUi.ulang(atur, 'cv'), uk = StudioUi.ulang(atur, 'riwayat_kerja');   // v1.6.0
   var cv = d.cv && d.cv.length ? d.cv : [{ jenis: 'pendidikan' }, { jenis: 'keterampilan' }];
   return '<p class="redup kecil" style="margin:0 0 8px">Diisi agar CV yang dibuat aplikasi tidak kosong. Boleh dilengkapi nanti.</p>' +
-    '<h4 class="mt16 mb8">Riwayat pendidikan, keahlian, bahasa, sertifikasi</h4><p class="redup kecil mb8">Pilih jenis <b>Riwayat pendidikan</b> untuk sekolah/kampus (keterangan: jurusan; tahun mulai–selesai).</p>' + ulangHtml('cv', cv, master) +
-    '<h4 class="mt24 mb8">Pengalaman kerja / mengajar</h4>' + ulangHtml('riwayat_kerja', d.riwayat_kerja || [], master);
+    (uc.sembunyi ? '' : '<h4 class="mt16 mb8">' + esc(uc.judul || 'Riwayat pendidikan, keahlian, bahasa, sertifikasi') + '</h4><p class="redup kecil mb8">Pilih jenis <b>Riwayat pendidikan</b> untuk sekolah/kampus (keterangan: jurusan; tahun mulai–selesai).</p>' + ulangHtml('cv', cv, master)) +
+    (uk.sembunyi ? '' : '<h4 class="mt24 mb8">' + esc(uk.judul || 'Pengalaman kerja / mengajar') + '</h4>' + ulangHtml('riwayat_kerja', d.riwayat_kerja || [], master));
 }
 /** Baris berulang (riwayat kerja, kontak darurat, profil CV) */
 var ULANG = {
@@ -258,11 +259,8 @@ function rincianProgram(L) {
     b('user-round-check', 'Instruktur', esc(p.instruktur || 'Akan diumumkan')) + b('map-pin', 'Lokasi pelatihan', esc(p.lokasi || 'Akan diumumkan')) +
     '</div></section>';
 }
-function formulirPublik(ctx, L, token) {
-  var ins = L.jenis === 'Instruktur' || L.jenis === 'Asesor', kunciDraf = 'draf_' + token, draf = {};   // v1.4.5: Asesor memakai formulir instruktur
-  try { draf = JSON.parse(localStorage.getItem(kunciDraf) || '{}'); } catch (e) { }
-  var sp = specSiswa(L.master, L.opsional);
-  var langkah = ins ? ['Biodata', 'Kontak & Keahlian', 'Pendidikan & Pengalaman', 'Dokumen', 'Persetujuan'] : LANGKAH_DAFTAR;   // v1.4.5: + riwayat pendidikan & pengalaman kerja untuk CV
+/** Isian formulir pendaftaran instruktur/asesor (dipakai formulir publik & Studio) */
+function specDaftarInstruktur(L) {
   var specIns = [
     { k: 'nik', label: 'NIK', tipe: 'nik', wajib: true }, { k: 'nama', label: 'Nama lengkap', wajib: true }, { k: 'tempat_lahir', label: 'Tempat lahir', wajib: true }, { k: 'tanggal_lahir', label: 'Tanggal lahir', tipe: 'tanggal', umur: true, wajib: true },
     { k: 'jenis_kelamin', label: 'Jenis kelamin', tipe: 'segmen', opsi: ['Laki-laki', 'Perempuan'], wajib: true }, { k: 'pendidikan', label: 'Pendidikan terakhir', tipe: 'pilih', opsi: L.master.pendidikan, wajib: true },
@@ -271,25 +269,38 @@ function formulirPublik(ctx, L, token) {
   var specIns2 = [{ k: 'alamat', label: 'Alamat', tipe: 'area', baris: 2, wajib: true, lebar: 'penuh', kapital: true }, { k: 'provinsi', label: 'Provinsi', tipe: 'provinsi', anak: 'kab_kota', wajib: true }, { k: 'kab_kota', label: 'Kabupaten/Kota', tipe: 'kabkota', wajib: true },
     { k: 'no_hp', label: 'No. HP / WhatsApp', tipe: 'hp', wajib: true }, { k: 'email', label: 'Email', tipe: 'email', wajib: true }, { k: 'bidang', label: 'Bidang pelatihan yang dikuasai', wajib: true, ph: 'Pisahkan dengan koma', lebar: 'penuh' },
     { k: 'judul_profesi', label: 'Judul profesi' }, { k: 'tentang_saya', label: 'Tentang saya', tipe: 'area', maks: 600, lebar: 'penuh' }];
+  return { biodata: specIns, kontak: specIns2 };
+}
+function formulirPublik(ctx, L, token) {
+  var ins = L.jenis === 'Instruktur' || L.jenis === 'Asesor', kunciDraf = 'draf_' + token, draf = {};   // v1.4.5: Asesor memakai formulir instruktur
+  try { draf = JSON.parse(localStorage.getItem(kunciDraf) || '{}'); } catch (e) { }
+  var sp = specSiswa(L.master, L.opsional);
+  var langkah = ins ? ['Biodata', 'Kontak & Keahlian', 'Pendidikan & Pengalaman', 'Dokumen', 'Persetujuan'] : LANGKAH_DAFTAR;   // v1.4.5: + riwayat pendidikan & pengalaman kerja untuk CV
+  var specTenaga = specDaftarInstruktur(L), specIns = specTenaga.biodata, specIns2 = specTenaga.kontak;
+  /* v1.6.0: susunan formulir dari Studio (tanpa Studio = susunan bawaan) */
+  var FS = L.form || {}, atur = FS.atur || {}, baru = StudioUi.terapkan(ins ? { biodata: specIns, kontak: specIns2 } : sp, atur, FS.tambahan);
+  if (ins) { specIns = baru.biodata; specIns2 = baru.kontak; } else sp = baru;
+  langkah = langkah.map(function (n, i) { return (atur.langkah && atur.langkah[i]) || n; });
+  var U = function (k, judul, isi) { var u = StudioUi.ulang(atur, k); return u.sembunyi ? '' : '<h4 class="mt24 mb8">' + (u.judul ? esc(u.judul) : judul) + '</h4>' + isi; }, wajibKontak = !StudioUi.ulang(atur, 'kontak_darurat').sembunyi;
   var dokumen = ins ? ['KTP', 'NPWP', 'Ijazah', 'Pas foto', 'Sertifikat', 'CV'] : (L.dokumen ? L.dokumen.map(function (x) { return x.jenis; }) : L.master.jenis_dokumen);
   var wajibDok = ins ? ['KTP', 'Pas foto'] : L.dokumen_wajib;
   var isiLangkah = function (i) {
-    if (ins) return [F.render(specIns, draf), F.render(specIns2, draf), riwayatInsHtml(draf, L.master), dokumenHtml(), persetujuanHtml()][i];
-    return [(L.ocr ? kotakOcrKtp() : '') + F.render(sp.biodata, draf), F.render(sp.alamat, draf) + '<h4 class="mt24 mb8">Kontak darurat</h4>' + ulangHtml('kontak_darurat', draf.kontak_darurat || [{}], L.master),
-      F.render(sp.pendidikan, draf) + '<h4 class="mt24 mb8">Riwayat kerja <span class="redup kecil">(boleh dikosongkan bila belum pernah bekerja)</span></h4>' + ulangHtml('riwayat_kerja', draf.riwayat_kerja || [], L.master),
-      F.render(sp.cv, draf) + '<h4 class="mt24 mb8">Keterampilan, bahasa, sertifikasi, media sosial</h4>' + ulangHtml('cv', draf.cv || [{ jenis: 'keterampilan' }, { jenis: 'bahasa' }], L.master), dokumenHtml(), persetujuanHtml()][i];
+    if (ins) return [F.render(specIns, draf), F.render(specIns2, draf), riwayatInsHtml(draf, L.master, atur), dokumenHtml(), persetujuanHtml()][i];
+    return [(L.ocr ? kotakOcrKtp() : '') + F.render(sp.biodata, draf), F.render(sp.alamat, draf) + U('kontak_darurat', 'Kontak darurat', ulangHtml('kontak_darurat', draf.kontak_darurat || [{}], L.master)),
+      F.render(sp.pendidikan, draf) + U('riwayat_kerja', 'Riwayat kerja <span class="redup kecil">(boleh dikosongkan bila belum pernah bekerja)</span>', ulangHtml('riwayat_kerja', draf.riwayat_kerja || [], L.master)),
+      F.render(sp.cv, draf) + U('cv', 'Keterampilan, bahasa, sertifikasi, media sosial', ulangHtml('cv', draf.cv || [{ jenis: 'keterampilan' }, { jenis: 'bahasa' }], L.master)), dokumenHtml(), persetujuanHtml()][i];
   };
   function dokumenHtml() {
     return '<div class="pita-info mb16">' + ik('info') + '<span>Foto dikompres otomatis di ponsel sebelum dikirim. KTP berupa foto, pas foto JPG/PNG rasio 3:4, dokumen lain boleh PDF.</span></div><div class="grid g2" style="gap:12px">' +
       dokumen.map(function (j) { var w = wajibDok.indexOf(j) > -1; return kotakUnggah('dok-' + j, /pas foto/i.test(j) ? 'Pas foto CV' : 'Dokumen', /pas foto|ktp/i.test(j) ? 'image/*' : 'image/*,application/pdf', j, w); }).join('') + '</div>';
   }
   function persetujuanHtml() {
-    return '<div class="kartu tipis" style="background:var(--c-halus);box-shadow:none"><h4 class="mb8">Persetujuan penggunaan data</h4><p class="kecil">Saya menyetujui ' + esc(L.perusahaan) + ' mengumpulkan dan memakai data pribadi saya (termasuk NIK, foto, dokumen, dan data kesehatan bila ada) untuk keperluan pendaftaran, pelaksanaan pelatihan, pelaporan kepada pemilik program, serta penempatan kerja, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Saya bisa meminta koreksi atau penghapusan data melalui admin.</p>' +
+    return '<div class="kartu tipis" style="background:var(--c-halus);box-shadow:none"><h4 class="mb8">Persetujuan penggunaan data</h4><p class="kecil">' + (atur.persetujuan ? esc(atur.persetujuan.replace(/\{perusahaan\}/g, L.perusahaan)).replace(/\n/g, '<br>') + '</p>' : 'Saya menyetujui ' + esc(L.perusahaan) + ' mengumpulkan dan memakai data pribadi saya (termasuk NIK, foto, dokumen, dan data kesehatan bila ada) untuk keperluan pendaftaran, pelaksanaan pelatihan, pelaporan kepada pemilik program, serta penempatan kerja, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Saya bisa meminta koreksi atau penghapusan data melalui admin.</p>') +
       '<label class="cek mt8"><input type="checkbox" id="setuju-data"> <b>Saya menyetujui penggunaan data di atas</b></label><label class="cek mt8"><input type="checkbox" id="setuju-wa" checked> Saya bersedia menerima informasi lewat WhatsApp dan email (bisa berhenti kapan saja dengan membalas STOP)</label></div>' +
       (L.izinkan_akun ? '<div class="kartu tipis mt16" style="box-shadow:none;border:1px solid var(--c-garis)"><label class="cek"><input type="checkbox" id="buat-akun"> <b>Buat akun untuk memantau pendaftaran saya</b></label><div id="akun-otp" class="sembunyi mt16"><p class="kecil redup">Kode verifikasi akan dikirim ke email Anda.</p><div class="baris"><button type="button" class="btn btn-garis kecil" id="kirim-otp">Kirim Kode OTP</button><input class="inp kecil" id="kode-otp" inputmode="numeric" maxlength="6" placeholder="6 digit kode" style="max-width:160px"></div></div></div>' : '');
   }
   var st = ctx.st; st.l = st.l || 0; var berkas = {};
-  ctx.el.innerHTML = '<div class="publik">' + kepalaPublik(L) + (ins ? '' : rincianProgram(L)) + (typeof bantuanPublik === 'function' ? bantuanPublik(L, ins) : '') + '<div class="langkah" id="lk"></div><div class="kartu" id="lk-isi"></div><div class="tengah mt16 redup kecil">Butuh bantuan? ' + (L.wa_admin ? '<a target="_blank" rel="noopener" href="' + waLink(L.wa_admin, 'Halo admin, saya butuh bantuan mengisi pendaftaran ' + L.judul) + '">Hubungi admin lewat WhatsApp</a>' : 'Hubungi admin.') + '</div></div>' +
+  ctx.el.innerHTML = '<div class="publik">' + kepalaPublik(L) + (ins ? '' : rincianProgram(L)) + (atur.pengantar ? '<div class="pita-info mb16 studio-catatan">' + ik('info') + '<span>' + esc(atur.pengantar).replace(/\n/g, '<br>') + '</span></div>' : '') + (typeof bantuanPublik === 'function' ? bantuanPublik(L, ins) : '') + '<div class="langkah" id="lk"></div><div class="kartu" id="lk-isi"></div><div class="tengah mt16 redup kecil">Butuh bantuan? ' + (L.wa_admin ? '<a target="_blank" rel="noopener" href="' + waLink(L.wa_admin, 'Halo admin, saya butuh bantuan mengisi pendaftaran ' + L.judul) + '">Hubungi admin lewat WhatsApp</a>' : 'Hubungi admin.') + '</div></div>' +
     '<div class="bilah-bawah"><div><button class="btn btn-garis" id="lk-kembali">' + ik('arrow-left') + ' Kembali</button><button class="btn btn-hantu" id="lk-draf">Simpan Draf</button><span class="tumbuh"></span><button class="btn btn-emas" id="lk-lanjut">Lanjut ' + ik('arrow-right') + '</button></div></div>';
   var simpanLangkah = function () {
     var isi = $('#lk-isi', ctx.el), spec = ins ? [specIns, specIns2, [], [], []][st.l] : [sp.biodata, sp.alamat, sp.pendidikan, sp.cv, [], []][st.l];
@@ -300,7 +311,7 @@ function formulirPublik(ctx, L, token) {
   };
   var gambar = function () {
     $('#lk', ctx.el).innerHTML = langkah.map(function (n, i) { return '<div class="' + (i < st.l ? 'selesai' : i === st.l ? 'kini' : '') + '"><i>' + (i < st.l ? ik('check', 's16') : i + 1) + '</i>' + esc(n) + '</div>'; }).join('');
-    var isi = $('#lk-isi', ctx.el); isi.innerHTML = '<h3 class="mb16">' + esc(langkah[st.l]) + '</h3>' + isiLangkah(st.l);
+    var isi = $('#lk-isi', ctx.el); isi.innerHTML = '<h3 class="mb16">' + esc(langkah[st.l]) + '</h3>' + (atur.catatan && atur.catatan[st.l] ? '<p class="redup kecil mb16 studio-catatan">' + esc(atur.catatan[st.l]).replace(/\n/g, '<br>') + '</p>' : '') + isiLangkah(st.l);
     var spec = ins ? [specIns, specIns2, [], [], []][st.l] : [sp.biodata, sp.alamat, sp.pendidikan, sp.cv, [], []][st.l];
     F.ikat(isi, spec, draf); ikatUlang(isi, L.master); pasangUnggah(isi);
     if (!ins && L.ocr && st.l === 0) pasangOcrKtp(isi, function (g) { return T('publik.ocrKtp', { token: token, gambar: g }, { batasMs: 90000 }); }, function (nilai, foto) {   // v1.2.0: baca KTP otomatis
@@ -311,7 +322,7 @@ function formulirPublik(ctx, L, token) {
     var ba = $('#buat-akun', isi); if (ba) ba.onchange = function () { $('#akun-otp', isi).classList.toggle('sembunyi', !ba.checked); };
     var ko = $('#kirim-otp', isi); if (ko) ko.onclick = function () { sibuk(ko, function () { return T('publik.otpKirim', { token: token, email: draf.email, nama: draf.nama }).then(function () { Toast.sukses('Kode dikirim ke ' + draf.email); }, tampilGalat); }); };
     $('#lk-kembali', ctx.el).style.visibility = st.l ? 'visible' : 'hidden';
-    $('#lk-lanjut', ctx.el).innerHTML = st.l === langkah.length - 1 ? ik('send') + ' Kirim Pendaftaran' : 'Lanjut ' + ik('arrow-right');
+    $('#lk-lanjut', ctx.el).innerHTML = st.l === langkah.length - 1 ? ik('send') + ' ' + esc(atur.tombol || 'Kirim Pendaftaran') : 'Lanjut ' + ik('arrow-right');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('#lk-kembali', ctx.el).onclick = function () { simpanLangkah(); st.l = Math.max(0, st.l - 1); gambar(); };
@@ -320,12 +331,13 @@ function formulirPublik(ctx, L, token) {
     var isi = $('#lk-isi', ctx.el), spec = simpanLangkah();
     if (spec.length && !F.cekWajib(isi, spec)) return;
     if ((ins && st.l === 3) || (!ins && st.l === 4)) { var kurang = wajibDok.filter(function (j) { return !berkas['dok-' + j]; }); if (kurang.length) { Toast.galat('Unggah dokumen wajib: ' + kurang.join(', ')); return; } }
-    if (!ins && st.l === 1 && !(draf.kontak_darurat || []).length) { Toast.galat('Isi minimal satu kontak darurat.'); return; }
+    if (!ins && wajibKontak && st.l === 1 && !(draf.kontak_darurat || []).length) { Toast.galat('Isi minimal satu kontak darurat.'); return; }
     if (st.l < langkah.length - 1) { st.l++; gambar(); return; }
     if (!$('#setuju-data', isi).checked) { Toast.galat('Centang persetujuan penggunaan data sebelum mengirim.'); return; }
     var data = Object.assign({}, draf, { persetujuan: true, setuju_wa: $('#setuju-wa', isi).checked ? 'Ya' : 'Tidak' });
     data.dokumen = dokumen.filter(function (j) { return berkas['dok-' + j] && !/pas foto/i.test(j); }).map(function (j) { return { jenis: j, data: berkas['dok-' + j] }; });
     var pf = dokumen.filter(function (j) { return /pas foto/i.test(j); })[0]; if (pf && berkas['dok-' + pf]) data.foto = berkas['dok-' + pf];
+    StudioUi.pisahTambahan(data);
     if (ins) data.bidang = String(data.bidang || '').split(',').map(function (x) { return x.trim(); }).filter(String);
     var ba = $('#buat-akun', isi); if (ba && ba.checked) { data.buat_akun = true; data.kode_otp = $('#kode-otp', isi).value.trim(); }
     st.idem = st.idem || uidKlien();
@@ -334,7 +346,7 @@ function formulirPublik(ctx, L, token) {
         try { localStorage.removeItem(kunciDraf); } catch (e) { }
         var noRef = st.idem; delete HST[location.hash]; Object.keys(st).forEach(function (k) { delete st[k]; }); st.l = 0;   // v1.5.0: pendaftar berikutnya di perangkat yang sama mulai dari awal dengan nomor referensi baru
         $('.bilah-bawah').remove();
-        $('#lk-isi', ctx.el).innerHTML = '<div class="kosong"><div class="ilust" style="background:var(--t-hijau);color:var(--c-hijau)">' + ik('circle-check', 's48') + '</div><h3>' + (h.status === 'ditinjau' ? 'Data sedang diperiksa' : 'Pendaftaran berhasil') + '</h3><p>' + esc(h.pesan) + '</p>' + (h.akun ? '<div class="pita-info" style="text-align:left;max-width:480px;margin:16px auto">' + ik('user-round') + '<span>' + esc(h.akun) + '</span></div>' : '') + '<p class="kecil redup">Nomor referensi: ' + esc(noRef.toUpperCase()) + '</p></div>';
+        $('#lk-isi', ctx.el).innerHTML = '<div class="kosong"><div class="ilust" style="background:var(--t-hijau);color:var(--c-hijau)">' + ik('circle-check', 's48') + '</div><h3>' + (h.status === 'ditinjau' ? 'Data sedang diperiksa' : 'Pendaftaran berhasil') + '</h3><p>' + esc(h.pesan) + '</p>' + (atur.sukses && h.status !== 'ditinjau' ? '<p>' + esc(atur.sukses).replace(/\n/g, '<br>') + '</p>' : '') + (h.akun ? '<div class="pita-info" style="text-align:left;max-width:480px;margin:16px auto">' + ik('user-round') + '<span>' + esc(h.akun) + '</span></div>' : '') + '<p class="kecil redup">Nomor referensi: ' + esc(noRef.toUpperCase()) + '</p></div>';
         $('#lk', ctx.el).innerHTML = langkah.map(function (n) { return '<div class="selesai"><i>' + ik('check', 's16') + '</i>' + esc(n) + '</div>'; }).join('');
       }, function (er) { if (er.fields) {
         /* v1.5.0: buka langkah tempat isian yang salah berada */

@@ -47,7 +47,7 @@ var Shell = {
         '<main id="isi" tabindex="-1"></main>' +
       '</div>' +
       '<footer class="kaki-pita">' + (s.WEBSITE ? '<span>' + ik('globe') + esc(s.WEBSITE) + '</span>' : '') + (s.TELEPON ? '<span>' + ik('phone') + esc(s.TELEPON) + '</span>' : '') + (s.ALAMAT ? '<span>' + ik('map-pin') + esc(s.ALAMAT) + '</span>' : '') + '<span class="hak">© ' + new Date().getFullYear() + ' ' + esc(s.NAMA_PERUSAHAAN) + '</span></footer>' +
-      (portal ? '<nav class="nav-bawah">' + b.menu.filter(function (m) { return ['beranda', 'absen', 'pelatihan-saya', 'profil-saya', 'tagihan-saya'].indexOf(m.id) > -1; }).slice(0, 5).map(function (m) { return '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ik(m.ikon) + esc(m.label.split(' ')[0]) + '</a>'; }).join('') + '</nav>' : '');
+      (portal ? '<nav class="nav-bawah">' + StudioUi.nav(b.menu, ['beranda', 'absen', 'pelatihan-saya', 'profil-saya', 'tagihan-saya']).map(function (m) { return '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ik(m.ikon) + esc(m.label.split(' ')[0]) + '</a>'; }).join('') + '</nav>' : '');
     Berkas.pasang(root);
     $('#btn-keluar').onclick = function () { konfirmasi('Keluar dari aplikasi?', 'Sesi di semua tab peramban ini akan diakhiri.', { ya: 'Keluar' }).then(function (y) { if (y) Sesi.keluar('Anda sudah keluar.'); }); };
     $('#btn-laci').onclick = function (e) { e.stopPropagation(); $('#sb').classList.toggle('buka'); };
@@ -85,7 +85,7 @@ var Shell = {
   },
   judul: function (j, sub) { var a = $('#judul-hal'); if (a) { a.textContent = j; $('#sub-hal').textContent = sub || ''; } document.title = (j ? j + ' · ' : '') + (App.set('NAMA_APLIKASI') || 'Sistem Manajemen Siswa'); },
   aktifkanMenu: function (id) {
-    var peta = { profil: 'cari', 'siswa-form': 'siswa', 'tagihan-baru': 'tagihan', cetak: 'program', 'sertifikat-desain': 'sertifikat', 'sertifikat-nomor': 'sertifikat', 'sertifikat-unit': 'sertifikat', surat: 'sertifikat', 'siswa-impor': 'siswa' };
+    var peta = { profil: 'cari', 'siswa-form': 'siswa', 'tagihan-baru': 'tagihan', cetak: 'program', 'sertifikat-desain': 'studio', 'sertifikat-nomor': 'sertifikat', 'sertifikat-unit': 'sertifikat', surat: 'sertifikat', 'siswa-impor': 'siswa' };
     var t = peta[id] || id;
     $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === t); });
     var bp = $('#btn-panduan'); if (bp) bp.setAttribute('href', '#/panduan' + (typeof topikPanduan === 'function' ? '?h=' + encodeURIComponent(topikPanduan(id)) : ''));   // v1.3.0: panduan halaman ini

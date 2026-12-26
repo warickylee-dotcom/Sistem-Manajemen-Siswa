@@ -12,7 +12,7 @@
     // F5 dengan sesi aktif: gambar dari boot tersimpan + cache SWR, 0 menunggu
     Sesi.terapkanBoot(bootLama); Data.pulihkanSesi(); Router.tampilkan(); cekGanti();
     API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
-      if (hashData(b.menu) !== hashData(bootLama.menu) || hashData(b.badge) !== hashData(bootLama.badge) || hashData(b.setting) !== hashData(bootLama.setting)) { Sesi.terapkanBoot(b); Shell.tata = null; Router.tampilkan({ diam: true }); }
+      if (hashData(b.menu) !== hashData(bootLama.menu) || hashData(b.badge) !== hashData(bootLama.badge) || hashData(b.setting) !== hashData(bootLama.setting) || hashData(b.studio || 0) !== hashData(bootLama.studio || 0)) { Sesi.terapkanBoot(b); Shell.tata = null; Router.tampilkan({ diam: true }); }
       else Sesi.terapkanBoot(b);
     }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
   } else if (token) {

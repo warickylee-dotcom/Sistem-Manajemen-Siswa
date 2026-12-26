@@ -42,7 +42,7 @@ function detailInstruktur(ctx, id) {
     var baris = function (l, v) { return '<div class="baris antara" style="padding:9px 0;border-bottom:1px dashed var(--c-garis)"><span class="redup">' + l + '</span><span class="tebal kanan">' + (v || '–') + '</span></div>'; };
     ctx.el.innerHTML = '<a href="#/instruktur" class="tebal kecil">' + ik('arrow-left', 's16') + ' Kembali</a><div class="kartu mt16"><div class="baris bungkus" style="gap:16px">' + avatarBesar(d.nama, d.foto, 72) + '<div class="tumbuh"><h2>' + esc(d.nama) + '</h2><div class="redup kecil">' + esc(d.judul_profesi || d.bidang || '') + '</div><div class="baris bungkus mt8">' + pill(d.status || 'Aktif') + d.sertifikasi.map(function (s) { return '<span class="chip emas">' + esc(s.jenis) + (s.nomor ? ' · ' + esc(s.nomor) : '') + '</span>'; }).join('') + '</div></div>' +
       (Sesi.boleh('instruktur.kelola') ? '<button class="btn btn-garis kecil" id="i-ubah">' + ik('pencil', 's16') + ' Ubah</button>' : '') + '<button class="btn btn-emas kecil" id="i-cv">' + ik('file-user', 's16') + ' CV</button>' + (typeof berkasLengkapInstruktur === 'function' ? '<button class="btn btn-garis kecil" id="i-lengkap">' + ik('folder-down', 's16') + ' Berkas lengkap</button>' : '') + '</div></div>' +
-      '<div class="grid g2 mt24"><div class="kartu"><h3 class="mb16">Biodata</h3>' + baris('NIK', esc(d.nik_samar)) + baris('NPWP', esc(d.npwp_samar)) + baris('Lahir', esc(d.tempat_lahir || '') + ', ' + fTgl(d.tanggal_lahir) + (d.umur ? ' (' + d.umur + ' th)' : '')) + baris('Jenis kelamin', esc(d.jenis_kelamin)) + baris('Pendidikan', esc(d.pendidikan)) + baris('No. HP', fHp(d.no_hp)) + baris('Email', esc(d.email)) + baris('Alamat', esc(d.alamat)) + baris('BPJS', esc(d.bpjs)) +
+      '<div class="grid g2 mt24"><div class="kartu"><h3 class="mb16">Biodata</h3>' + baris('NIK', esc(d.nik_samar)) + baris('NPWP', esc(d.npwp_samar)) + baris('Lahir', esc(d.tempat_lahir || '') + ', ' + fTgl(d.tanggal_lahir) + (d.umur ? ' (' + d.umur + ' th)' : '')) + baris('Jenis kelamin', esc(d.jenis_kelamin)) + baris('Pendidikan', esc(d.pendidikan)) + baris('No. HP', fHp(d.no_hp)) + baris('Email', esc(d.email)) + baris('Alamat', esc(d.alamat)) + baris('BPJS', esc(d.bpjs)) + StudioUi.barisJawaban(d, true, baris) +
       '<h4 class="mt24 mb8">Tanda tangan</h4>' + (d.id_ttd ? '<img alt="Tanda tangan" data-berkas="' + d.id_ttd + '" style="max-height:80px">' : '<span class="redup kecil">Belum diunggah</span>') + '</div>' +
       '<div class="kartu"><h3 class="mb16">' + esc(istilah('PROGRAM')) + ' yang diajar</h3>' + (d.program.length ? d.program.map(function (p) { return '<a class="jadwal-baris" href="#/program/' + p.id + '" style="color:inherit;text-decoration:none"><span class="ubin-ikon navy">' + ik('briefcase', 's16') + '</span><div class="tumbuh"><b>' + esc(p.nama) + '</b><div class="redup kecil">' + fTgl(p.mulai, 'pendek') + ' – ' + fTgl(p.selesai, 'pendek') + ' · ' + p.peserta + ' peserta</div></div>' + pill(p.status) + '</a>'; }).join('') : '<p class="redup">Belum ada.</p>') +
       '<h4 class="mt24 mb8">Dokumen</h4>' + (d.dokumen.length ? d.dokumen.map(function (x) { return '<button class="chip" data-buka="' + x.id_berkas + '">' + ik('file', 's14') + esc(x.jenis) + '</button> '; }).join('') : '<span class="redup kecil">Belum ada</span>') + '</div></div>';
@@ -53,9 +53,9 @@ function detailInstruktur(ctx, id) {
   });
 }
 function formInstruktur(d, ctx) {
-  var v = Object.assign({}, d, { nik: '', npwp: '' });
+  var v = Object.assign({}, d, { nik: '', npwp: '' }), spT = StudioUi.specAdmin(true);   // v1.6.0
   var m = Modal.buka({ judul: d.id ? 'Ubah ' + istilah('INSTRUKTUR') : 'Tambah ' + istilah('INSTRUKTUR'), lebar: 'lebar', isi: F.render(SPEC_INS.map(function (s) { return s.k === 'nik' && d.id ? Object.assign({}, s, { ph: (d.nik_samar || '') + ' (kosongkan bila tidak diubah)' }) : s; }), v) +
-    '<h4 class="mt24 mb8">Sertifikat kompetensi, metodologi, asesor</h4><div id="srt">' + ['Kompetensi', 'Metodologi', 'Asesor'].map(function (j) { var a = (d.sertifikasi || []).filter(function (s) { return s.jenis === j; })[0]; return '<div class="baris mb8"><label class="cek" style="min-width:140px"><input type="checkbox" data-srt="' + j + '"' + (a ? ' checked' : '') + '> ' + j + '</label><input class="inp kecil" data-srt-no="' + j + '" placeholder="Nomor blanko" value="' + esc(a ? a.nomor : '') + '"></div>'; }).join('') + '</div>' +
+    '<h4 class="mt24 mb8">Sertifikat kompetensi, metodologi, asesor</h4><div id="srt">' + ['Kompetensi', 'Metodologi', 'Asesor'].map(function (j) { var a = (d.sertifikasi || []).filter(function (s) { return s.jenis === j; })[0]; return '<div class="baris mb8"><label class="cek" style="min-width:140px"><input type="checkbox" data-srt="' + j + '"' + (a ? ' checked' : '') + '> ' + j + '</label><input class="inp kecil" data-srt-no="' + j + '" placeholder="Nomor blanko" value="' + esc(a ? a.nomor : '') + '"></div>'; }).join('') + '</div>' + (spT.length ? '<h4 class="mt24 mb8">Pertanyaan tambahan</h4>' + F.render(spT, StudioUi.jawaban(d)) : '') +
     '<h4 class="mt24 mb8">Riwayat pendidikan, keahlian, bahasa, sertifikasi lain <span class="redup kecil">(untuk CV)</span></h4><p class="redup kecil mb8">Pilih jenis <b>Riwayat pendidikan</b> untuk sekolah/kampus; keterangan berisi jurusan.</p>' + ulangHtml('cv', d.cv || [], {}) +   /* v1.4.5 */
     '<h4 class="mt24 mb8">Pengalaman kerja / mengajar <span class="redup kecil">(untuk CV)</span></h4>' + ulangHtml('riwayat_kerja', d.riwayat_kerja || [], {}) +
     '<div class="grid g2 mt16" style="gap:12px">' + kotakUnggah('foto', 'Pas foto CV', 'image/*', 'Pas foto') + kotakUnggah('ttd', 'Tanda tangan', 'image/png,image/jpeg', 'Tanda tangan (PNG latar transparan)') + '</div>' +
@@ -68,6 +68,7 @@ function formInstruktur(d, ctx) {
     data.bidang = String(data.bidang || '').split(',').map(function (x) { return x.trim(); }).filter(String);
     data.sertifikasi = $$('[data-srt]', m.el).filter(function (c) { return c.checked; }).map(function (c) { return { jenis: c.getAttribute('data-srt'), nomor: $('[data-srt-no="' + c.getAttribute('data-srt') + '"]', m.el).value }; });
     data.foto = nilaiUnggah(m.el, 'foto') || undefined; data.ttd = nilaiUnggah(m.el, 'ttd') || undefined;
+    if (spT.length) data.tambahan = StudioUi.pisahTambahan(F.baca(m.el, spT)).tambahan;   // v1.6.0
     data.cv = bacaUlang(m.el, 'cv'); data.riwayat_kerja = bacaUlang(m.el, 'riwayat_kerja');   // v1.4.5
     var ba = $('#buat-akun', m.el); if (ba && ba.checked) data.buat_akun = true;
     sibuk(this, function () { return T('instruktur.simpan', { data: data }).then(function () { m.tutup(); Toast.sukses('Data instruktur tersimpan.'); ctx.segarkan(); }, function (er) { F.galat(m.el, er); }); });
@@ -255,7 +256,7 @@ function pilihProgramBar(prog, idp, href) {
 }
 Router.daftar('absensi', {
   judul: 'Absensi', sub: 'Pelatihan / Kehadiran', izin: ['absensi.lihat', 'absensi.kelas'],
-  muat: function (q) { var a = [['program.list', {}]]; if (q && q.program) a.push(['absensi.rekap', { id_program: q.program }]); return a; },
+  muat: function (q) { var a = [[Sesi.boleh(['program.lihat', 'absensi.lihat']) ? 'program.list' : 'kelas.list', {}]]; if (q && q.program) a.push(['absensi.rekap', { id_program: q.program }]); return a; },
   render: function (ctx) {
     var st = ctx.st; st.tab = st.tab || 'rekap'; var idp = ctx.q.program || st.program || '';
     var progQ = Sesi.boleh('program.lihat') || Sesi.boleh('absensi.lihat') ? Q('program.list', {}) : Q('kelas.list', {});
@@ -333,7 +334,7 @@ function lokasiSaya() {
 /* ================= LAPORAN FOTO ================= */
 Router.daftar('laporan', {
   judul: 'Laporan Foto Pelatihan', sub: 'Pelatihan / Dokumentasi', izin: ['laporan.lihat', 'laporan.kelas'],
-  muat: function (q) { var a = [['program.list', {}]]; if (q && q.program) a.push(['laporan.list', { id_program: q.program }]); return a; },
+  muat: function (q) { var a = [[Sesi.boleh(['program.lihat', 'laporan.lihat']) ? 'program.list' : 'kelas.list', {}]]; if (q && q.program) a.push(['laporan.list', { id_program: q.program }]); return a; },
   render: function (ctx) {
     var st = ctx.st, idp = ctx.q.program || st.program || '';
     var progQ = Sesi.boleh('program.lihat') || Sesi.boleh('laporan.lihat') ? Q('program.list', {}) : Q('kelas.list', {});

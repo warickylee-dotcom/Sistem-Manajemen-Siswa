@@ -887,3 +887,53 @@ label.memuat { pointer-events: none; opacity: .7; } label.memuat svg { animation
 .tp-surat-isi { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 20px; align-items: start; } .tp-surat-mini { pointer-events: none; max-height: 76px; overflow: hidden; } #tp-surat { padding: 14px 18px; } #tp-surat p { margin: 2px 0 8px; }
 @media (max-width: 900px) { .surat-studio { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .tp-surat-isi { grid-template-columns: minmax(0, 1fr); } }
+
+/* ===== v1.6.0: Studio ===== */
+.st { display: flex; flex-direction: column; gap: 12px; }
+.st-bilah { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 34px; }
+.st-bilah #st-status .ik { vertical-align: -2px; }
+.st-grid { display: grid; grid-template-columns: 216px minmax(320px, 1fr) 368px; gap: 16px; align-items: stretch; min-height: 0; }
+.st-kiri, .st-kanan { overflow: auto; min-height: 0; padding: 14px; }
+.st-kanan h3 { margin-bottom: 8px; }
+.st-tengah { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.st-alat { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .st-alat select.inp { width: auto; background-color: var(--c-kartu); border: 1px solid var(--c-garis); }
+.st-layar { flex: 1; min-height: 0; border-radius: 20px; background: #E3E8EF; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 4px; } [data-gelap] .st-layar { background: #0A1222; }
+.st-layar.semua { overflow: auto; align-items: flex-start; }
+.st-hp { box-sizing: content-box; border: 12px solid #0A1226; border-radius: 46px; overflow: hidden; transform-origin: top left; background: #fff; box-shadow: 0 18px 50px rgba(15, 23, 42, .28); flex: none; }
+.st-hp iframe { border: 0; display: block; background: #F5F7FA; }
+.st-muat { flex: none; }
+.st-galeri { display: grid; grid-template-columns: repeat(auto-fill, 210px); gap: 24px; justify-content: center; width: 100%; padding: 20px; }
+.st-galeri figure { margin: 0; } .st-galeri figcaption { text-align: center; font: 600 13px var(--f-isi); margin-top: 10px; }
+.st-mini { display: block; width: 210px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 26px; overflow: hidden; min-height: 200px; } .st-mini iframe { pointer-events: none; } .st-mini .sk { display: block; width: 210px; height: 420px; border-radius: 26px; }
+.st-mini:focus-visible { outline: 3px solid var(--c-aksen); outline-offset: 3px; }
+.st-peran { display: grid; gap: 4px; }
+.st-grid.semua { grid-template-columns: 216px minmax(0, 1fr); } .st-grid.semua .st-kanan { display: none; }
+.st-peran button, .st-daftar button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--c-teks); font: 600 13px var(--f-isi); text-align: left; cursor: pointer; }
+.st-peran button:hover, .st-daftar button:hover { background: var(--c-halus); } .st-peran button.aktif { background: var(--c-primer); color: #fff; } .st-daftar button.aktif { background: var(--t-navy); border-color: var(--c-primer); }
+.st-daftar button.mati { opacity: .55; } .st-daftar small { display: block; font: 400 11.5px/1.35 var(--f-isi); color: var(--c-redup); margin-top: 1px; } .st-daftar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } .ik.balik { transform: rotate(180deg); }
+.st-peran .ik, .st-daftar .ik { flex: none; }
+.st-no { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c-halus); border: 1px solid var(--c-garis); font: 700 11px/20px var(--f-isi); text-align: center; }
+.st-orang { justify-content: flex-start; }
+.st-orang-daftar { max-height: 46vh; overflow: auto; } .st-orang-daftar button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--c-garis); background: none; color: var(--c-teks); font: 500 14px var(--f-isi); text-align: left; cursor: pointer; } .st-orang-daftar button:hover { background: var(--c-halus); }
+.st-seksi { border-top: 1px solid var(--c-garis); } .st-seksi > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; padding: 12px 0; font: 700 14px var(--f-judul); } .st-seksi > summary::-webkit-details-marker { display: none; } .st-seksi[open] > summary .ik { transform: rotate(90deg); } .st-seksi > div { padding-bottom: 14px; }
+.st-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--c-garis); border-radius: 12px; background: var(--c-kartu); } .st-baris.mati > .tumbuh, .st-baris.mati > .st-isian { opacity: .5; } .st-baris.buka { border-color: var(--c-primer); }
+.st-baris > .tumbuh { min-width: 0; }
+.st-panah { display: grid; flex: none; } .st-panah button { width: 24px; height: 17px; border: 0; background: none; color: var(--c-redup); cursor: pointer; display: grid; place-items: center; padding: 0; border-radius: 5px; } .st-panah button:hover:not(:disabled) { background: var(--c-halus); color: var(--c-teks); } .st-panah button:disabled { opacity: .25; cursor: default; }
+.st-isian { border: 0; background: none; color: inherit; text-align: left; padding: 2px 0; cursor: pointer; font-family: var(--f-isi); overflow-wrap: anywhere; } .st-isian small { display: block; color: var(--c-redup); font-size: 11.5px; margin-top: 1px; }
+.st-kunci { padding: 0 9px; } .st-ubah { flex: 1 0 100%; border-top: 1px dashed var(--c-garis); padding: 10px 2px 6px; }
+.st-pg { display: grid; gap: 6px; }
+.st-chip { border: 1px solid var(--c-garis); background: var(--c-kartu); color: var(--c-teks); border-radius: 999px; padding: 6px 12px; font: 600 12px var(--f-isi); cursor: pointer; } .st-chip.aktif { background: var(--c-primer); border-color: var(--c-primer); color: #fff; }
+.st-kartu > * { display: flex; align-items: center; gap: 14px; text-align: left; color: var(--c-teks); text-decoration: none; border: 1px solid var(--c-garis); font-family: var(--f-isi); cursor: pointer; } .st-kartu p { margin: 4px 0 0; }
+.studio-catatan { overflow-wrap: anywhere; }
+.dalam-studio ::-webkit-scrollbar { width: 0; height: 0; }
+@media (max-width: 1100px) {
+  .st-grid, .st-grid.semua { grid-template-columns: minmax(0, 1fr); } .st-kiri { order: 0; } .st-tengah { order: 1; } .st-kanan { order: 2; }
+  .st-peran, .st-kiri .st-daftar { display: flex; overflow-x: auto; } .st-peran button, .st-kiri .st-daftar button { width: auto; flex: none; max-width: 240px; } .st-layar { padding: 12px 4px; }
+  /* susunan beranda hasil Studio: semua bagian satu kolom menurut urutannya */
+  .studio-urut { display: flex !important; flex-direction: column; gap: 20px !important; align-items: stretch !important; } .studio-urut > .kolom, .studio-urut > .kolom > .grid.g2 { display: contents; }
+}
+/* v1.6.0 (perbaikan): di HP tombol Lanjut / Kirim Pendaftaran terpotong tepi kanan layar mulai langkah kedua */
+@media (max-width: 480px) {
+  .bilah-bawah #lk-kembali { font-size: 0; gap: 0; padding: 0; width: 44px; flex: none; justify-content: center; }
+  .bilah-bawah #lk-draf, .bilah-bawah #lk-lanjut { padding: 0 14px; font-size: 13.5px; min-width: 0; } .bilah-bawah #lk-lanjut { flex: none; }
+}

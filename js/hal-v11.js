@@ -7,7 +7,7 @@
 
 /* ---------- Tab bersama halaman sertifikat ---------- */
 function tabSertifikat(aktif) {
-  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-nomor', 'Daftar Nomor', 'sertifikat.lihat'], ['sertifikat-desain', 'Desain Sertifikat', 'sertifikat.desain'], ['sertifikat-unit', 'Unit Kompetensi', ['sertifikat.desain', 'program.kelola']], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
+  var t = [['sertifikat', 'Sertifikat', 'sertifikat.lihat'], ['sertifikat-nomor', 'Daftar Nomor', 'sertifikat.lihat'], ['sertifikat-unit', 'Unit Kompetensi', ['sertifikat.desain', 'program.kelola']], ['surat', 'Surat Keterangan', ['surat.terbit', 'siswa.lihat']]]
     .filter(function (x) { return Sesi.boleh(x[2]); });
   if (t.length < 2) return '';
   return '<div class="tab">' + t.map(function (x) { return '<a href="#/' + x[0] + '" class="' + (x[0] === aktif ? 'aktif' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>';
@@ -366,7 +366,7 @@ function skalakanElemen(d, lama) {
 }
 
 Router.daftar('sertifikat-desain', {
-  judul: function (r) { return r && r.args && r.args[0] ? 'Studio Desain Sertifikat' : 'Desain Sertifikat'; }, sub: 'Sertifikat / Studio Desain', izin: 'sertifikat.desain',
+  judul: function (r) { return r && r.args && r.args[0] ? 'Studio Desain Sertifikat' : 'Desain Sertifikat'; }, sub: 'Studio / Sertifikat', izin: 'studio.sertifikat',
   muat: function (q, args) { return args && args[0] && args[0] !== 'baru' ? [['desain.get', { id: args[0] }]] : [['desain.list', {}]]; },
   render: function (ctx) {
     muatFontSertifikat();
@@ -378,7 +378,7 @@ function daftarDesain(ctx) {
   return Q('desain.list', {}).then(function (d) {
     if (ctx.basi()) return;
     d = d || [];
-    ctx.el.innerHTML = tabSertifikat('sertifikat-desain') +
+    ctx.el.innerHTML = tabStudio('sertifikat') +
       '<div class="judul-hal"><h2>Desain Sertifikat</h2><span class="hitung">' + d.length + ' desain</span><div class="kanan-aksi"><a class="btn btn-emas kecil" href="#/sertifikat-desain/baru">' + ik('plus') + ' Desain baru</a></div></div>' +
       '<div class="pita-info kecil mb16">' + ik('info', 's16') + '<span>Unggah template sertifikat (PDF, JPG, PNG, atau PowerPoint), lalu geser nama, nomor, QR, tanda tangan, dan stempel ke tempatnya. Pilih desain untuk tiap ' + esc(istilah('PROGRAM').toLowerCase()) + ' di formulir ' + esc(istilah('PROGRAM')) + ' → Desain sertifikat. ' + esc(istilah('PROGRAM')) + ' tanpa pilihan memakai desain bawaan.</span></div>' +
       '<div class="grid g3 desain-grid">' +
@@ -409,7 +409,7 @@ function studioDesain(ctx) {
     if (ctx.basi()) return;
     var ed = h[0], d = ed.d, daftarTtd = h[1] || []; ed.logo = h[2] || [];
     if (!d.id && bolehTtd && !d.id_penanda_tangan && daftarTtd[0] && id === 'baru' && !ed.ttdAwal) { d.id_penanda_tangan = daftarTtd[0].id; ed.ttdAwal = true; }
-    Shell.judul(d.nama || 'Desain Baru', 'Sertifikat / Studio Desain');
+    Shell.judul(d.nama || 'Desain Baru', 'Studio / Sertifikat');
     ctx.el.innerHTML = '<div class="studio" data-tanpa-kapital>' +
       '<div class="kartu tipis studio-alat">' +
         '<a class="btn btn-hantu kecil" href="#/sertifikat-desain">' + ik('arrow-left') + ' Daftar</a>' +

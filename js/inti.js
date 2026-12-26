@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI_APP = '1.5.2';
+var VERSI_APP = '1.6.0';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -501,6 +501,7 @@ var Router = {
     Promise.resolve().then(function () { return def.render(ctx); }).then(function () {
       selesai = true; clearTimeout(skel); wadah.classList.remove('meredup');
       if (ctx.basi()) return;
+      StudioUi.catatan(el, r.id);   // v1.6.0
       wadah.innerHTML = ''; wadah.appendChild(el);
       if (opsi.diam) { el.classList.remove('isi-hal'); aturGulir(gulir); } else if (!opsi.muatUlang) aturGulir(0);
       ctx._nanti.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
