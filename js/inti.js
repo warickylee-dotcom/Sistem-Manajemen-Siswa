@@ -4,8 +4,8 @@
    Standar: gas-scale-turbo2. Halaman tidak pernah memanggil fetch langsung, hanya Q() / T().
    ========================================================= */
 'use strict';
-var CFG = window.CONFIG || {};
-var VERSI_APP = '1.6.1';
+var CFG = window.DEMO ? { GAS_API_URL: 'demo' } : window.CONFIG || {};   // v1.7.0: akun demo tidak pernah tahu alamat server asli
+var VERSI_APP = '1.7.0';
 
 /* ================= UKURAN TAMPILAN (per perangkat) =================
    Otomatis: di laptop/PC Windows dengan skala layar 125%/150%, tampilan diperkecil 1/skala
@@ -269,7 +269,7 @@ var API = {
     var batas = setTimeout(function () { if (ctrl) ctrl.abort(); }, o.batasMs || 60000);
     var bolehUlang = BACA[req.action] || req.action === 'batch', ulangTulis = !!req.payload._idem && versiMinimal(this.versiServer, '1.5.0');
     var awal = window.AWAL; window.AWAL = null;   // v1.6.1: jawaban yang sudah diminta awal.js saat berkas lain masih dimuat
-    return ((awal && !coba && awal.kunci === req.action + '|' + req.token + '|' + JSON.stringify(req.payload) ? awal.p : null) || fetch(CFG.GAS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined }))
+    return (window.DEMO ? DEMO.kirim(req).then(function (r) { return { ok: true, text: function () { return JSON.stringify(r); } }; }) : (awal && !coba && awal.kunci === req.action + '|' + req.token + '|' + JSON.stringify(req.payload) ? awal.p : null) || fetch(CFG.GAS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined }))
       .then(function (r) { clearTimeout(batas); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Respons server bukan JSON. Periksa URL /exec dan akses "Anyone".'); } })
       .then(function (res) {
@@ -285,20 +285,22 @@ var API = {
       });
   },
   hangatkan: function (lingkup) {
-    try { if (!CFG.GAS_API_URL) return; var k = 'warm_' + lingkup, t = +sessionStorage.getItem(k) || 0; if (Date.now() - t < 240000) return; sessionStorage.setItem(k, Date.now()); fetch(CFG.GAS_API_URL + '?w=' + lingkup, { mode: 'no-cors' }).catch(function () { }); } catch (e) { }
+    try { if (!CFG.GAS_API_URL || window.DEMO) return; var k = 'warm_' + lingkup, t = +sessionStorage.getItem(k) || 0; if (Date.now() - t < 240000) return; sessionStorage.setItem(k, Date.now()); fetch(CFG.GAS_API_URL + '?w=' + lingkup, { mode: 'no-cors' }).catch(function () { }); } catch (e) { }
   }
 };
 var kurasNotif = debounce(function () { API.panggil('notif.kuras', {}, { diam: true }).catch(function () { }); }, 600);
 
 /* ================= LAPISAN DATA (SWR 30 dtk, dedupe, batch per tik, epoch tulis) ================= */
+function salinan(d) { return d === undefined ? d : JSON.parse(JSON.stringify(d)); }
 var Data = {
   c: {}, inflight: {}, epoch: 0, dipakai: {}, waktu: {}, antre: null, SEGAR: 30000,
   kunci: function (a, p) { return a + '|' + JSON.stringify(p || {}); },
   ambil: function (a, p, o) {
     o = o || {}; var k = this.kunci(a, p), e = this.c[k], segar = o.ttl == null ? this.SEGAR : o.ttl;
     this.dipakai[k] = 1; this.waktu[k] = Date.now();
+    if (e && o.baru && !e.tulis && !e.basi && Date.now() - e.t < o.baru) return Promise.resolve(salinan(e.d));   // v1.7.0: data yang baru saja diambil (mis. disiapkan lebih dulu) langsung dipakai, tidak menunggu server lagi
     if (e && !o.paksa && !e.tulis) { if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true); return Promise.resolve(e.d); }
-    return this._jaringan(a, p, k, false, o.paksa);
+    var pr = this._jaringan(a, p, k, false, o.paksa); return o.baru ? pr.then(salinan) : pr;   // layar yang mengolah datanya mendapat salinan, agar simpanan di memori tidak ikut berubah
   },
   _jaringan: function (a, p, k, latar, segarkan) {
     var self = this, ep = this.epoch;
@@ -467,6 +469,7 @@ var App = {
     /* v1.3.0: corak latar, posisi menu, jenis huruf, kecepatan animasi (bawaan = tampilan sebelumnya) */
     var de = document.documentElement, atr = function (k, v, bawaan) { if (v && v !== bawaan) de.setAttribute(k, v); else de.removeAttribute(k); }, tutup = null;
     atr('data-corak', this.setting.CORAK_LATAR, 'polos'); atr('data-menu-posisi', this.setting.POSISI_MENU, 'kiri'); atr('data-huruf', this.setting.JENIS_HURUF, 'bawaan'); atr('data-animasi', this.setting.ANIMASI, 'normal');
+    if (window.Corak) Corak.pasang(this.setting);   // v1.7.0: corak baru & corak menu
     try { tutup = localStorage.getItem('smsp_menu_tutup'); } catch (e) { }
     atr('data-menu-tutup', tutup === 'ya' && ['kiri', 'kanan', '', undefined].indexOf(this.setting.POSISI_MENU) > -1 ? 'ya' : '', '');
     var mini = null; try { mini = localStorage.getItem('smsp_menu_mini'); } catch (e) { }   // v1.4.5: menu ringkas (ikon saja), pilihan per perangkat

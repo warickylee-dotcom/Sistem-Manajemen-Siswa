@@ -142,7 +142,7 @@ Router.daftar('siswa-form', {
   muat: function (q, args) { var a = [['master.list', {}], ['program.list', {}]]; if (args && args[0]) a.push(['siswa.get', { id: args[0] }]); return a; },
   render: function (ctx) {
     var id = ctx.args[0];
-    return Promise.all([Q('master.list', {}), Q('program.list', {}), id ? Q('siswa.get', { id: id }, { paksa: true }) : null]).then(function (h) {
+    return Promise.all([Q('master.list', {}), Q('program.list', {}), id ? Q('siswa.get', { id: id }, { paksa: true, baru: 20000 }) : null]).then(function (h) {
       if (ctx.basi()) return;
       var M = masterPeta(h[0]), prog = h[1], s = h[2] || { disabilitas: 'Tidak', domisili_sama: 'Ya', bpjs_jkk_jkm: 'Ya', punya_siapkerja: 'Tidak' }, sp = specSiswa(M, [], true);
       if (id) sp.biodata[0] = Object.assign({}, sp.biodata[0], { wajib: false, ph: s.nik_samar + ' (kosongkan bila tidak diubah)', bantu: 'NIK tersimpan terenkripsi. Isi hanya bila ingin mengganti.' });
@@ -162,7 +162,7 @@ Router.daftar('siswa-form', {
         F.ikat(el, semuaSpec, s); ikatUlang(el, M); pasangUnggah(el);
         el.addEventListener('click', function (e) { var a = e.target.closest('[data-ke]'); if (a) { e.preventDefault(); $('#sf-' + a.getAttribute('data-ke')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
         $('#sf-simpan', ctx.el).onclick = function () {
-          var v = F.cekWajib(el, semuaSpec); if (!v) return;
+          var v = F.cekWajib(el, semuaSpec); if (!v || !CvForm.lengkap(el)) return;
           var data = Object.assign(v, { riwayat_kerja: bacaUlang(el, 'riwayat_kerja'), kontak_darurat: bacaUlang(el, 'kontak_darurat'), cv: bacaUlang(el, 'cv') }); StudioUi.pisahTambahan(data);
           if (id) { data.id = id; if (!data.nik) delete data.nik; }
           data.foto = nilaiUnggah(el, 'foto') || undefined;
@@ -184,7 +184,7 @@ Router.daftar('profil', {
     return Q('profil.lengkap', { id: id }).then(function (d) {
       if (ctx.basi()) return;
       Shell.judul(d.nama, 'Profil Lengkap · ' + istilah('SISWA'));
-      var tabs = [['biodata', 'Biodata'], ['pelatihan', 'Riwayat Pelatihan'], ['kehadiran', 'Kehadiran'], ['sertifikat', 'Sertifikat'], ['pasca', 'Uji, OJT & Penempatan'], ['dokumen', 'Dokumen'], ['tagihan', 'Tagihan'], ['cv', 'CV'], ['penempatan', 'Program Penempatan'], ['riwayat', 'Riwayat Perubahan']]
+      var tabs = [['biodata', 'Biodata'], ['pelatihan', 'Riwayat Pelatihan'], ['kehadiran', 'Kehadiran'], ['sertifikat', 'Sertifikat'], ['pasca', 'Uji, OJT & Penempatan'], ['dokumen', 'Dokumen'], ['tagihan', 'Tagihan'], ['cv', 'CV'], ['penempatan', 'Program Penempatan'], ['catatan', 'Catatan Instruktur'], ['riwayat', 'Riwayat Perubahan']]
         .filter(function (t) { return (t[0] !== 'tagihan' || d.tagihan) && (t[0] !== 'penempatan' || d.penempatan); });
       var baris = function (l, v) { return '<div class="baris antara" style="padding:9px 0;border-bottom:1px dashed var(--c-garis);gap:16px"><span class="redup">' + l + '</span><span class="kanan tebal">' + (v === undefined || v === null || v === '' ? '–' : v) + '</span></div>'; };
       var isiTab = {
@@ -199,6 +199,7 @@ Router.daftar('profil', {
         tagihan: d.tagihan && d.tagihan.length ? tabel({ baris: d.tagihan, tanpaKaki: true, kolom: [{ label: 'Nomor', render: function (t) { return '<a class="tebal" href="#/tagihan/' + t.id + '">' + esc(t.nomor || 'Draf') + '</a>'; } }, { label: 'Pelatihan', k: 'nama_pelatihan' }, { label: 'Total', angka: true, render: function (t) { return fRp(t.total); } }, { label: 'Sisa', angka: true, render: function (t) { return fRp(t.sisa); } }, { label: 'Status', render: function (t) { return pill(t.status); } }] }) : kosong('receipt', 'Belum ada tagihan', '', Sesi.boleh('tagihan.kelola') ? '<a class="btn btn-emas" href="#/tagihan-baru?siswa=' + id + '">Buat Invoice</a>' : ''),
         cv: '<div class="baris mb16">' + pill(d.akses_cv.terbuka ? 'Dibuka' : 'Ditutup') + '<span class="redup kecil">' + esc(d.akses_cv.alasan || (d.akses_cv.sampai ? 'Sampai ' + fTgl(d.akses_cv.sampai) : 'Mengikuti Pengaturan akses CV')) + '</span><span class="tumbuh"></span>' + (Sesi.boleh('siswa.ubah') ? '<button class="btn btn-garis kecil" data-cvkunci="1">' + ik('lock', 's16') + ' Kunci</button><button class="btn btn-garis kecil" data-cvkunci="0">' + ik('lock-open', 's16') + ' Buka</button>' : '') + '<button class="btn btn-emas kecil" id="cv-buka">' + ik('file-user', 's16') + ' Pratinjau & Unduh CV</button></div>',
         penempatan: d.penempatan && d.penempatan.length ? d.penempatan.map(function (p) { return '<div class="kartu tipis mb16" style="box-shadow:none;border:1px solid var(--c-garis)"><div class="baris antara"><b>' + esc(p.program) + '</b>' + pill(p.tahap) + '</div><div class="redup kecil mt8">' + esc([p.perusahaan_penempatan, p.kota, p.negara].filter(String).join(' · ') || 'Lokasi penempatan belum diisi') + '</div><div class="mt16">' + p.riwayat.map(function (x) { return '<div class="baris kecil" style="padding:4px 0">' + ik('circle-dot', 's14 emas') + '<b>' + esc(x.tahap) + '</b><span class="redup">' + fTgl(x.tanggal, 'pendek') + ' · ' + esc(x.petugas) + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</span></div>'; }).join('') + '</div></div>'; }).join('') : kosong('globe', 'Belum terdaftar di program penempatan', ''),
+        catatan: '<div class="baris antara bungkus"><span class="redup">Catatan penanganan dan penilaian yang ditulis ' + esc(istilah('INSTRUKTUR').toLowerCase()) + '. ' + esc(istilah('SISWA')) + ' tidak bisa melihatnya.</span><button class="btn btn-emas kecil" id="ct-buka">' + ik('notebook-pen', 's16') + ' Buka catatan</button></div>',   // v1.7.0
         riwayat: d.riwayat_ubah.length ? tabel({ baris: d.riwayat_ubah, tanpaKaki: true, kolom: [{ label: 'Waktu', render: function (r) { return esc(r.waktu); } }, { label: 'Pelaku', k: 'pelaku' }, { label: 'Aksi', k: 'aksi' }, { label: 'Ringkasan', k: 'ringkasan' }] }) : kosong('history', 'Belum ada riwayat', '')
       };
       ctx.el.innerHTML = '<div class="kartu"><div class="baris bungkus" style="gap:16px">' + avatarBesar(d.nama, d.foto, 72) +
@@ -214,6 +215,7 @@ Router.daftar('profil', {
         var c = e.target.closest('[data-cetak-srt]'); if (c) cetakSertifikat([c.getAttribute('data-cetak-srt')]);
         if (e.target.closest('#buat-surat')) dialogSurat({ id_siswa: d.id, nama: d.nama, pendaftaran: d.pendaftaran });
         var k = e.target.closest('[data-cvkunci]'); if (k) T('cv.kunci', { id: id, kunci: k.getAttribute('data-cvkunci') === '1' }).then(function () { Toast.sukses('Akses CV diperbarui.'); ctx.segarkan(); }, tampilGalat);
+        if (e.target.closest('#ct-buka')) bukaCatatan({ id: id, nama: d.nama }, (d.pendaftaran[d.pendaftaran.length - 1] || {}).id_program || '');
         if (e.target.closest('#cv-buka')) bukaEditorCv({ id: id, jenis: 'Siswa', admin: true });
       });
     });
@@ -243,19 +245,20 @@ Router.daftar('link', {
       ctx.el.innerHTML = '<div class="judul-hal" style="margin-top:0"><h2>Link Pendaftaran</h2><span class="hitung">' + daftar.length + '</span><div class="kanan-aksi">' + (Sesi.boleh('link.kelola') ? '<button class="btn btn-emas kecil" id="l-baru">' + ik('plus') + ' Buat Link</button>' : '') + '</div></div>' +
         (!App.set('APP_URL') ? '<div class="pita-peringatan">' + ik('triangle-alert') + '<span>Alamat web belum diisi di Pengaturan → Identitas, jadi link memakai alamat halaman ini.</span></div>' : '') +
         '<div class="tab tab-link mb16" id="l-tab">' + TAB_LINK.map(function (t) { var n = semua.filter(function (l) { return t[2].indexOf(l.jenis || 'Siswa') > -1; }).length; return '<button data-ltab="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + esc(t[1]) + ' <span class="pl abu">' + n + '</span></button>'; }).join('') + '</div><div id="tbl"></div>';
-      var url = function (l) { return App.set('APP_URL') ? l.url : location.origin + location.pathname + '#/daftar/' + l.token; };
+      var url = function (l) { return alamatLink(l); };
       var gambar = function () {
         $('#tbl', ctx.el).innerHTML = tabel({ baris: daftar, hal: st.hal, satuan: 'link', kosong: kosong('link', 'Belum ada link', 'Buat link lalu bagikan ke calon peserta.'),
           kolom: [{ label: 'Program / Judul', render: function (l) { return '<span class="utama">' + esc(l.judul) + '</span><span class="sub">' + esc(l.jenis) + ' · dibuat ' + fTgl(l.dibuat.slice(0, 10), 'pendek') + '</span>'; } },
             { label: 'Batas', render: function (l) { return l.berlaku_sampai ? fTgl(l.berlaku_sampai.slice(0, 10), 'pendek') + ', ' + fJam(l.berlaku_sampai) : 'Tanpa batas'; } },
             { label: 'Pendaftar', angka: true, render: function (l) { return l.jumlah_daftar; } },
             { label: 'Status', render: function (l) { return pill(l.status) + (l.riwayat_perpanjang.length ? '<span class="sub">Diperpanjang ' + l.riwayat_perpanjang.length + '×</span>' : ''); } },
-            { label: 'Aksi', kls: 'aksi', render: function (l) { var u = esc(url(l)); return '<button class="aksi-pil" data-salin="' + u + '">Salin</button> <a class="btn btn-wa mini" target="_blank" rel="noopener" href="' + waLink('', 'Silakan daftar ' + l.judul + ' melalui link berikut: ' + url(l)).replace('wa.me/', 'wa.me/') + '">' + ik('message-circle', 's14') + ' WA</a> ' + (Sesi.boleh('link.kelola') ? '<button class="btn btn-hantu ikon kecil" data-menu-link="' + l.id + '" aria-label="Lainnya">' + ik('ellipsis-vertical', 's16') + '</button>' : ''); } }] });
+            { label: 'Aksi', kls: 'aksi', render: function (l) { var u = esc(url(l)); return '<button class="aksi-pil" data-salin="' + u + '">Salin</button> <a class="btn btn-wa mini" target="_blank" rel="noopener" href="' + waLink('', 'Silakan daftar ' + l.judul + ' melalui link berikut: ' + url(l)).replace('wa.me/', 'wa.me/') + '">' + ik('message-circle', 's14') + ' WA</a> ' + (Sesi.boleh('link.kelola') ? '<button class="aksi-pil" data-ubah-link="' + l.id + '">' + ik('pencil', 's14') + ' Ubah</button> <button class="btn btn-hantu ikon kecil" data-menu-link="' + l.id + '" aria-label="Lainnya">' + ik('ellipsis-vertical', 's16') + '</button>' : ''); } }] });
       };
       gambar(); ikatTabel($('#tbl', ctx.el), st, { gambar: gambar });
       ctx.el.addEventListener('click', function (e) {
         var lt = e.target.closest('[data-ltab]'); if (lt) { st.tab = lt.getAttribute('data-ltab'); st.hal = 1; if (ctx.q.tab) history.replaceState(null, '', '#/link'); ctx.q.tab = ''; ctx.segarkan(); return; }
         var s = e.target.closest('[data-salin]'); if (s) salinTeks(s.getAttribute('data-salin'));
+        var ul = e.target.closest('[data-ubah-link]'); if (ul) { formLink(prog, M, ctx, st.tab, daftar.filter(function (x) { return x.id === ul.getAttribute('data-ubah-link'); })[0]); return; }   // v1.7.0
         var m = e.target.closest('[data-menu-link]'); if (m) menuLink(daftar.filter(function (x) { return x.id === m.getAttribute('data-menu-link'); })[0], m, ctx);
       });
       var bb = $('#l-baru', ctx.el); if (bb) bb.onclick = function () { formLink(prog, M, ctx, st.tab); };
@@ -263,20 +266,24 @@ Router.daftar('link', {
     });
   }
 });
-function formLink(prog, M, ctx, tab) {
-  var awal = tab === 'Tenaga' ? 'Asesor' : tab === 'Penempatan' ? 'Penempatan' : 'Siswa', cek = function (j) { return j === awal ? ' checked' : ''; };   // v1.4.5: jenis mengikuti tab yang dibuka
-  var m = Modal.buka({ judul: 'Buat link pendaftaran', isi: '<div class="kolom jarak-16"><div class="isian"><label>Untuk</label><div class="segmen" id="lj"><label><input type="radio" name="jenis" value="Siswa"' + cek('Siswa') + '>' + esc(istilah('SISWA')) + '</label><label><input type="radio" name="jenis" value="Asesor"' + cek('Asesor') + '>Asesor</label><label><input type="radio" name="jenis" value="Instruktur">' + esc(istilah('INSTRUKTUR')) + '</label>' + (App.set('MODUL_AKTIF').indexOf('penempatan') > -1 ? '<label><input type="radio" name="jenis" value="Penempatan"' + cek('Penempatan') + '>Penempatan kerja</label>' : '') + '</div></div>' +
-    '<div class="isian" id="lp-prog"><label>' + esc(istilah('PROGRAM')) + '</label><select class="inp" id="lp">' + opsiProgram(prog.filter(function (p) { return p.status !== 'Selesai'; }), '', 'Pilih program…') + '</select></div>' +
-    '<div class="isian sembunyi" id="lp-ppn"><label>Program penempatan</label><select class="inp" id="lpp"><option value="">Pilih…</option>' + (M.program_penempatan || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.nama) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="isian"><label>Judul (opsional)</label><input class="inp" id="lju" placeholder="Bawaan: nama program"></div>' +
-    '<div class="isian"><label>Batas waktu</label><div class="kolom" style="gap:6px" id="lb">' + [['h-1', 'H-1 pukul 23.59'], ['mulai', 'Hari mulai pukul 08.00'], ['tanpa', 'Tanpa batas'], ['kustom', 'Tanggal & jam sendiri']].map(function (x, i) { return '<label class="cek"><input type="radio" name="batas" value="' + x[0] + '"' + (i ? '' : ' checked') + '> ' + x[1] + '</label>'; }).join('') + '<input class="inp sembunyi" type="datetime-local" id="lk"></div></div>' +
-    '<label class="cek"><input type="checkbox" id="la" checked> Izinkan calon peserta membuat akun dari link ini</label></div>',
-    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="l-ok">Buat Link</button>' });
+/** l = link yang diubah (kosong = buat baru). Alamat link tidak berubah. */
+function formLink(prog, M, ctx, tab, l) {
+  var ubah = !!l, pakai = ubah && l.jumlah_daftar > 0;
+  var awal = ubah ? l.jenis : tab === 'Tenaga' ? 'Asesor' : tab === 'Penempatan' ? 'Penempatan' : 'Siswa', cek = function (j) { return j === awal ? ' checked' : ''; };   // v1.4.5: jenis mengikuti tab yang dibuka
+  var m = Modal.buka({ judul: ubah ? 'Ubah link pendaftaran' : 'Buat link pendaftaran', isi: (pakai ? '<div class="pita-info mb16">' + ik('info') + '<span>Sudah ada ' + l.jumlah_daftar + ' pendaftar, jadi jenis link tidak bisa diganti. Isian lain tetap bisa diubah.</span></div>' : '') + '<div class="kolom jarak-16"><div class="isian"><label>Untuk</label><div class="segmen" id="lj"><label><input type="radio" name="jenis" value="Siswa"' + cek('Siswa') + '>' + esc(istilah('SISWA')) + '</label><label><input type="radio" name="jenis" value="Asesor"' + cek('Asesor') + '>Asesor</label><label><input type="radio" name="jenis" value="Instruktur"' + cek('Instruktur') + '>' + esc(istilah('INSTRUKTUR')) + '</label>' + (App.set('MODUL_AKTIF').indexOf('penempatan') > -1 ? '<label><input type="radio" name="jenis" value="Penempatan"' + cek('Penempatan') + '>Penempatan kerja</label>' : '') + '</div></div>' +
+    '<div class="isian" id="lp-prog"><label>' + esc(istilah('PROGRAM')) + '</label><select class="inp" id="lp">' + opsiProgram(prog.filter(function (p) { return p.status !== 'Selesai' || (ubah && p.id === l.id_program); }), ubah ? l.id_program : '', 'Pilih program…') + '</select></div>' +
+    '<div class="isian sembunyi" id="lp-ppn"><label>Program penempatan</label><select class="inp" id="lpp"><option value="">Pilih…</option>' + (M.program_penempatan || []).map(function (p) { return '<option value="' + p.id + '"' + (ubah && l.id_program_penempatan === p.id ? ' selected' : '') + '>' + esc(p.nama) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="isian"><label>Judul (opsional)</label><input class="inp" id="lju" placeholder="Bawaan: nama program" value="' + esc(ubah ? l.judul_asli || '' : '') + '"></div>' +
+    '<div class="isian"><label>Batas waktu</label><div class="kolom" style="gap:6px" id="lb">' + (ubah ? [['tetap', 'Tetap: ' + (l.berlaku_sampai ? fTgl(l.berlaku_sampai.slice(0, 10), 'pendek') + ', ' + fJam(l.berlaku_sampai) : 'tanpa batas')]] : []).concat([['h-1', 'H-1 pukul 23.59'], ['mulai', 'Hari mulai pukul 08.00'], ['tanpa', 'Tanpa batas'], ['kustom', 'Tanggal & jam sendiri']]).map(function (x, i) { return '<label class="cek"><input type="radio" name="batas" value="' + x[0] + '"' + (i ? '' : ' checked') + '> ' + x[1] + '</label>'; }).join('') + '<input class="inp sembunyi" type="datetime-local" id="lk"></div></div>' +
+    '<label class="cek"><input type="checkbox" id="la"' + (ubah && l.izinkan_akun !== 'Ya' ? '' : ' checked') + '> Izinkan calon peserta membuat akun dari link ini</label></div>',
+    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="l-ok">' + (ubah ? 'Simpan perubahan' : 'Buat Link') + '</button>' });
+  if (pakai) $$('input[name=jenis]', m.el).forEach(function (x) { x.disabled = true; });
   var aturLink = function () { var j = $('input[name=jenis]:checked', m.el).value; $('#lp-prog', m.el).classList.toggle('sembunyi', j !== 'Siswa'); $('#lp-ppn', m.el).classList.toggle('sembunyi', j !== 'Penempatan'); $('#lk', m.el).classList.toggle('sembunyi', $('input[name=batas]:checked', m.el).value !== 'kustom'); };
   m.el.addEventListener('change', aturLink); aturLink();
   $('#l-ok', m.el).onclick = function () {
     var p = { jenis: $('input[name=jenis]:checked', m.el).value, id_program: $('#lp', m.el).value, id_program_penempatan: $('#lpp', m.el).value, judul: $('#lju', m.el).value, batas_mode: $('input[name=batas]:checked', m.el).value, berlaku_sampai: $('#lk', m.el).value, izinkan_akun: $('#la', m.el).checked };
-    sibuk(this, function () { return T('link.simpan', p).then(function (r) { m.tutup(); var u = App.set('APP_URL') ? r.url : location.origin + location.pathname + '#/daftar/' + r.token; Modal.buka({ judul: 'Link siap dibagikan', isi: '<div class="inp" style="display:flex;align-items:center;height:auto;padding:12px 16px;border-radius:12px;word-break:break-all">' + esc(u) + '</div><div class="tengah mt16">' + qrSvg(u, 160) + '</div>', kaki: '<button class="btn btn-garis" onclick="salinTeks(\'' + esc(u) + '\')">' + ik('copy') + ' Salin</button><a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink('', 'Silakan mendaftar melalui link berikut: ' + u) + '">' + ik('message-circle') + ' Kirim lewat WhatsApp</a>' }); ctx.segarkan(); }, tampilGalat); });
+    if (ubah) { p.id = l.id; sibuk(this, function () { return T('link.simpan', p).then(function () { m.tutup(); Toast.sukses('Link diubah. Alamatnya tetap sama.'); ctx.segarkan(); }, tampilGalat); }); return; }
+    sibuk(this, function () { return T('link.simpan', p).then(function (r) { m.tutup(); var u = alamatLink(r); Modal.buka({ judul: 'Link siap dibagikan', isi: '<div class="inp" style="display:flex;align-items:center;height:auto;padding:12px 16px;border-radius:12px;word-break:break-all">' + esc(u) + '</div><div class="tengah mt16">' + qrSvg(u, 160) + '</div>', kaki: '<button class="btn btn-garis" onclick="salinTeks(\'' + esc(u) + '\')">' + ik('copy') + ' Salin</button><a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink('', 'Silakan mendaftar melalui link berikut: ' + u) + '">' + ik('message-circle') + ' Kirim lewat WhatsApp</a>' }); ctx.segarkan(); }, tampilGalat); });
   };
 }
 function menuLink(l, btn, ctx) {
@@ -288,7 +295,7 @@ function menuLink(l, btn, ctx) {
     var a = (e.target.closest('[data-a]') || {}).getAttribute ? e.target.closest('[data-a]').getAttribute('data-a') : null; if (!a) return; m.remove();
     if (a === 'perpanjang') { var md = Modal.buka({ judul: 'Perpanjang link', isi: '<div class="isian"><label>Berlaku sampai</label><input class="inp" type="datetime-local" id="pj"></div><p class="redup kecil mt8">Perpanjangan tercatat beserta nama Anda.</p>', kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pj-ok">Perpanjang</button>' }); $('#pj-ok', md.el).onclick = function () { sibuk(this, function () { return T('link.perpanjang', { id: l.id, batas_mode: 'kustom', berlaku_sampai: $('#pj', md.el).value }).then(function () { md.tutup(); Toast.sukses('Link diperpanjang.'); ctx.segarkan(); }, tampilGalat); }); }; }
     if (a === 'aktif' || a === 'nonaktif') T('link.aktif', { id: l.id, aktif: a === 'aktif' }).then(function () { ctx.segarkan(); }, tampilGalat);
-    if (a === 'qr') { var u = App.set('APP_URL') ? l.url : location.origin + location.pathname + '#/daftar/' + l.token; Modal.buka({ judul: 'Kode QR pendaftaran', isi: '<div class="tengah">' + qrSvg(u, 240) + '<p class="redup kecil mt8">' + esc(l.judul) + '</p></div>' }); }
+    if (a === 'qr') { var u = alamatLink(l); Modal.buka({ judul: 'Kode QR pendaftaran', isi: '<div class="tengah">' + qrSvg(u, 240) + '<p class="redup kecil mt8">' + esc(l.judul) + '</p></div>' }); }
     if (a === 'hapus') konfirmasi('Hapus link?', 'Link tidak bisa dipakai lagi.', { bahaya: true, ya: 'Hapus' }).then(function (y) { if (y) T('link.hapus', { id: l.id }).then(function () { ctx.segarkan(); }, tampilGalat); });
   };
 }

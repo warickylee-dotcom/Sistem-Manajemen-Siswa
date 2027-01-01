@@ -23,7 +23,7 @@ var Shell = {
     var kartuSb = portal ? ['graduation-cap', esc(s.SLOGAN || 'Siap Kerja'), 'Lengkapi profil dan absensi setiap hari.'] : me.role === 'APN' ? ['plane', 'Penempatan Global', 'Pantau visa & keberangkatan peserta.'] : ['shield-check', 'Satu Data Terpadu', 'Seluruh berkas & sertifikat tersinkron.'];
     var padat = b.menu.length > 9 && !portal;
     root.innerHTML =
-      '<aside class="sb' + (padat ? ' padat' : '') + '" id="sb">' +
+      '<aside class="sb' + (padat ? ' padat' : '') + '" id="sb"><div class="sb-corak" aria-hidden="true"><i></i></div>' +
         '<button type="button" class="sb-ciut" id="sb-ciut" aria-label="Ringkas atau lebarkan menu" title="Ringkas / lebarkan menu">' + ik('chevrons-left', 's16') + '</button>' +   /* v1.4.5 */
         '<div class="sb-kepala"><div class="sb-logo">' + logoHtml() + '</div><div class="teks"><div class="sb-nama">' + esc(s.SINGKATAN || s.NAMA_PERUSAHAAN) + '</div><div class="sb-slogan">' + esc(portal ? 'Portal ' + istilah('SISWA') : (s.SLOGAN || '')) + '</div></div></div>' +
         '<div class="sb-profil">' + avatar(me.nama, me.foto, '') + '<div class="teks potong"><b class="potong">' + esc(me.nama) + '</b><span>' + esc(me.roleNama) + '</span></div></div>' +
@@ -268,7 +268,7 @@ var PasTabel = {
     var bawah = Math.max(0, h.bottom - r.bottom);                                         // isi di bawah tabel (nomor halaman, dll.)
     var ruang = zi.height - (parseFloat(gs.paddingTop) + parseFloat(gs.paddingBottom)) * z;    // tinggi tampak area isi
     var tersedia = ruang - (r.top - h.top) - bawah - 6 * z;                                   // tinggi tampak yang tersisa untuk tabel
-    if (tersedia >= 260 * z && r.height > tersedia + 4) { w.style.maxHeight = Math.floor(pxUi(tersedia)) + 'px'; w.classList.add('tbl-gulir'); }
+    if (tersedia >= 190 * z && r.height > tersedia + 4) { w.style.maxHeight = Math.floor(pxUi(tersedia)) + 'px'; w.classList.add('tbl-gulir'); }
   },
   /* v1.4.5 — halaman tanpa satu tabel utama (panel kiri-kanan, tab, daftar kartu, papan, formulir panjang):
      bagian daftar/isi bergulir di tempatnya sendiri; judul, pencarian, tab, dan tombol Simpan tetap diam — sama seperti Data Siswa.

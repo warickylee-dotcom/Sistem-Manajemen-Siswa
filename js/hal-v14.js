@@ -273,6 +273,7 @@ function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
     '<div class="isian"><label>Mulai ditempatkan</label><input class="inp" id="pc-mulai" type="date"></div>' +
     '<div class="isian"><label>Kota</label><input class="inp" id="pc-kota" data-kapital></div>' +
     '<div class="isian"><label>Negara</label><input class="inp" id="pc-negara" data-kapital placeholder="Mis. Indonesia, Jepang"></div>' +
+    '<div class="isian" id="pc-gaji-w"><label>Rentang gaji</label><select class="inp" id="pc-gaji"><option value="">Pilih…</option>' + RENTANG_GAJI.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select></div>' +   /* v1.7.0 */
     '<p class="redup kecil" style="align-self:end;margin:0 0 10px">Lokasi & tanggal boleh dikosongkan dan diisi nanti.</p></div></div>';
   var m = Modal.buka({ judul: 'Tambah ke ' + (typeof labelMenuPenempatan === 'function' ? labelMenuPenempatan() : 'Penempatan'), lebar: 'lebar', isi: blokPenempatan + '<div class="tab" id="pc-tab"><button data-pc="pilih" class="aktif">' + ik('users', 's14') + ' Pilih dari data ' + esc(istilah('SISWA').toLowerCase()) + '</button><button data-pc="baru">' + ik('user-plus', 's14') + ' Tambah orang baru</button></div><div id="pc-isi" class="mt16"></div>',
     kaki: '<span class="redup kecil tumbuh" id="pc-n"></span><button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-emas" id="pc-ok">Tambahkan</button>' });
@@ -326,9 +327,10 @@ function pilihCalonPenempatan(P, rows, ctx, semuaProg, semuaBaris) {
   });
   $('#pc-prog', m.el).onchange = function () {
     var id = this.value; progDipilih = semuaProg.filter(function (x) { return x.id === id; })[0] || P;
-    hitungSudah(); Object.keys(st.pilih).forEach(function (k) { if (sudah[k]) delete st.pilih[k]; }); gambarDaftar(); hitung();
+    aturGaji(); hitungSudah(); Object.keys(st.pilih).forEach(function (k) { if (sudah[k]) delete st.pilih[k]; }); gambarDaftar(); hitung();
   };
-  var lokasi = function () { var v = function (id) { return ($('#' + id, m.el).value || '').trim(); }; return { perusahaan_penempatan: v('pc-pers'), kota: v('pc-kota'), negara: v('pc-negara'), mulai_ditempatkan: v('pc-mulai') }; };
+  var lokasi = function () { var v = function (id) { return ($('#' + id, m.el).value || '').trim(); }; return { perusahaan_penempatan: v('pc-pers'), kota: v('pc-kota'), negara: v('pc-negara'), mulai_ditempatkan: v('pc-mulai'), rentang_gaji: progDipilih.jenis === 'OJT' ? '' : v('pc-gaji') }; };
+  var aturGaji = function () { $('#pc-gaji-w', m.el).classList.toggle('sembunyi', progDipilih.jenis === 'OJT'); }; aturGaji();
   m.el.addEventListener('change', function (e) { if (e.target.closest('#pc-daftar') && e.target.type === 'checkbox') { if (e.target.checked) st.pilih[e.target.value] = 1; else delete st.pilih[e.target.value]; hitung(); } });
   $('#pc-ok', m.el).onclick = function () {
     if (st.tab === 'pilih') {

@@ -24,7 +24,8 @@ function tabel(o) {
   var data = o.baris.slice(mulai, mulai + per), idKey = o.idKey || 'id';
   if (!total) return '<div class="kartu nol">' + (o.kosong || kosong('inbox', 'Belum ada data', '')) + '</div>';
   var semua = o.pilih && data.length && data.every(function (r) { return o.pilih.has(String(r[idKey])); });
-  var h = '<div class="kartu nol"><div class="tbl-wrap"><table class="tbl ' + (o.kartu === false ? '' : 'tbl-kartu') + (App.set('TABEL_BELANG') === 'ya' ? ' belang' : '') + '"><thead><tr>' +
+  var kt = typeof Tampil === 'undefined' || (o.tanpaKaki && !o.mode) || o.kartu === false ? '' : (o.mode || Tampil.kunci());   // v1.7.0: pilihan List / Detail / Card
+  var h = '<div class="kartu nol' + (kt ? ' tmode' : '') + '"' + (kt ? Tampil.atribut(kt) : '') + '>' + (kt ? '<div class="tbl-alat">' + Tampil.tombol(kt) + '</div>' : '') + '<div class="tbl-wrap"><table class="tbl ' + (o.kartu === false ? '' : 'tbl-kartu') + (App.set('TABEL_BELANG') === 'ya' ? ' belang' : '') + '"><thead><tr>' +
     (o.pilih ? '<th class="pilih"><input type="checkbox" class="cek-semua" aria-label="Pilih semua"' + (semua ? ' checked' : '') + '></th>' : '') + (o.tanpaNo ? '' : '<th class="no">No</th>') +
     o.kolom.map(function (k) { return '<th class="' + (k.angka ? 'angka ' : '') + (k.kls || '') + '">' + esc(k.label) + '</th>'; }).join('') + '</tr></thead><tbody>';
   data.forEach(function (r, i) {
@@ -54,6 +55,11 @@ function ikatTabel(el, st, opsi) {
     if (tr && opsi.klik && !e.target.closest('button,a,input,select,label')) opsi.klik(tr.getAttribute('data-id'), e);
   });
 }
+
+/** v1.7.0: pilihan Ya/Tidak di baris berulang diberi nama berbeda per baris. Dulu semua baris berbagi satu nama,
+ *  jadi memilih "Ya" di baris kedua menghapus pilihan di baris pertama (mis. Ada surat keterangan kerja). */
+var _radioN = 0;
+function radioUnik(html) { _radioN++; return html.replace(/type="radio" name="([^"]+)"/g, 'type="radio" name="$1~' + _radioN + '" data-nama="$1"').replace(/ (id|for)="f-/g, ' $1="f' + _radioN + '-'); }
 
 /* ================= FORMULIR ================= */
 /**
@@ -95,7 +101,7 @@ var F = {
   baca: function (el, spec) {
     var o = {};
     spec.forEach(function (s) {
-      if (s.tipe === 'segmen' || s.tipe === 'yatidak') { var c = el.querySelector('input[name="' + s.k + '"]:checked'); o[s.k] = c ? c.value : ''; return; }
+      if (s.tipe === 'segmen' || s.tipe === 'yatidak') { var c = el.querySelector('input[name="' + s.k + '"]:checked, input[data-nama="' + s.k + '"]:checked'); o[s.k] = c ? c.value : ''; return; }
       var n = el.querySelector('[name="' + s.k + '"]'); if (!n) return;
       if (s.tipe === 'cek') o[s.k] = n.checked; else o[s.k] = n.value.trim();
       if (s.tipe === 'hp' && o[s.k]) o[s.k] = hp62(o[s.k]);

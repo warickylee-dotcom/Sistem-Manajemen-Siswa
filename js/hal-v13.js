@@ -605,7 +605,7 @@ Router.daftar('sertifikat-unit', {
         '<div id="uk-isi" class="mt16">' + (pr ? '<div class="sk" style="height:220px;border-radius:16px"></div>' : '<div class="kartu">' + kosong('list-checks', 'Pilih program', 'Unit kompetensi dicetak di halaman belakang sertifikat program tersebut. Bila program memakai skema, unit yang diisi untuk skema yang sama ikut dipakai program lain berskema sama.') + '</div>') + '</div>';
       $('#uk-prog', ctx.el).onchange = function () { st.idp = this.value; location.hash = '#/sertifikat-unit' + (this.value ? '?program=' + this.value : ''); };
       if (!pr) return;
-      return Q('unit.list', { id_program: pr.id }, { paksa: true }).then(function (unit) {
+      return Q('unit.list', { id_program: pr.id }, { paksa: true, baru: 30000 }).then(function (unit) {
         if (ctx.basi()) return;
         var daftar = unit.map(function (u) { return { id: u.id, kode_unit: u.kode_unit, judul_unit: u.judul_unit, dariSkema: !u.id_program }; }), dariSkema = daftar.length && daftar.every(function (u) { return u.dariSkema; });
         var w = $('#uk-isi', ctx.el), ubah = false;
@@ -673,27 +673,30 @@ function templateCvBoleh() {
 function bukaEditorCvV13(o) {
   var wadah = o.wadah, m = null;
   if (!wadah) { m = Modal.buka({ judul: 'CV', lebar: 'sangat-lebar', isi: '<div id="cv-wadah"><div class="sk" style="height:400px"></div></div>', kaki: false }); wadah = $('#cv-wadah', m.el); }
-  Q('cv.data', o.id ? { id: o.id, jenis: o.jenis } : {}, { paksa: true }).then(function (d) {
+  Q('cv.data', o.id ? { id: o.id, jenis: o.jenis } : {}, { paksa: true, baru: 30000 }).then(function (d) {
     var lokal = ambilPilihanCv(), sp = d.pilihan || {}, boleh = templateCvBoleh(), bawaan = Number(App.set('CV_TEMPLATE_BAWAAN')) || 1;
     var pil = { tpl: Number(sp.tpl) || lokal.tpl || bawaan, warna: sp.warna || lokal.warna || '#C9A24B', atur: sp.atur && typeof sp.atur === 'object' ? { urut: (sp.atur.urut || []).slice(), sembunyi: (sp.atur.sembunyi || []).slice() } : { urut: [], sembunyi: [] } };
-    if (!boleh.some(function (t) { return t.id === pil.tpl; })) pil.tpl = (boleh.filter(function (t) { return t.id === bawaan; })[0] || boleh[0] || { id: 1 }).id;
+    var hak = d.akses.template !== false, hakWord = d.akses.word !== false, lihat = null;   // v1.7.0: lihat = contoh template yang belum dibayar
+    if (!hak) { pil.tpl = bawaan; pil.warna = '#C9A24B'; }
+    else if (!boleh.some(function (t) { return t.id === pil.tpl; })) pil.tpl = (boleh.filter(function (t) { return t.id === bawaan; })[0] || boleh[0] || { id: 1 }).id;
     var kunci = !d.akses.terbuka, wa = App.set('WA_ADMIN'), bolehSimpan = o.diri || Sesi.boleh(d.jenis === 'Instruktur' ? 'instruktur.kelola' : 'siswa.ubah'), dipilih = '';
     var simpan = debounce(function () {
       try { localStorage.setItem('cv_pilihan', JSON.stringify({ tpl: pil.tpl, warna: pil.warna })); } catch (e) { }
-      if (bolehSimpan) T('cv.pilih', { jenis: d.jenis || o.jenis || 'Siswa', id: o.diri ? undefined : (d.id || o.id), tpl: pil.tpl, warna: pil.warna, atur: pil.atur }, { diam: true }).then(function () { d.pilihan = { tpl: pil.tpl, warna: pil.warna, atur: pil.atur }; }, function () { });
+      if (bolehSimpan) T('cv.pilih', { jenis: d.jenis || o.jenis || 'Siswa', id: o.diri ? undefined : (d.id || o.id), tpl: hak ? pil.tpl : undefined, warna: hak ? pil.warna : undefined, atur: pil.atur }, { diam: true }).then(function () { d.pilihan = { tpl: pil.tpl, warna: pil.warna, atur: pil.atur }; }, function () { });
     }, 700);
     var tautUbah = o.diri ? '#/profil-saya?tab=profil' : (d.jenis === 'Instruktur' ? '#/instruktur/' + (d.id || o.id) : '#/siswa-form/' + (d.id || o.id));
     var gambar = function () {
-      wadah.innerHTML = '<div class="grid tata-dash" style="grid-template-columns:300px minmax(0,1fr);align-items:start"><div class="kolom jarak-16">' +
+      var L = lihat || pil;
+      wadah.innerHTML = '<div class="grid tata-dash" style="grid-template-columns:300px minmax(0,1fr);align-items:start"><div class="kolom jarak-16">' + (hak && hakWord && !d.akses.harga ? '' : kartuLayananCv(d)) +
         (kunci ? '<div class="pita-peringatan">' + ik('lock') + '<span><b>CV terkunci.</b> ' + esc(d.akses.alasan || '') + '</span></div>' + (wa ? '<a class="btn btn-emas blok" target="_blank" rel="noopener" href="' + waLink(wa, 'Halo admin, saya ' + d.orang.nama + ' ingin membuka layanan CV.') + '">' + ik('message-circle') + ' Hubungi admin</a>' : '') : '') +
-        '<div><b class="kecil">Template (' + boleh.length + ' tersedia)</b><div class="galeri-tpl mt8" style="grid-template-columns:repeat(2,1fr);gap:8px">' + boleh.map(function (t) { return '<button data-tpl="' + t.id + '" class="' + (t.id === pil.tpl ? 'aktif' : '') + '">' + t.id + '. ' + esc(t.nama) + (t.id === bawaan ? '<br><span class="pl navy" style="height:18px;line-height:18px">Bawaan</span>' : '') + '</button>'; }).join('') + '</div></div>' +
-        '<div><b class="kecil">Warna aksen</b><div class="baris bungkus mt8">' + WARNA_CV.map(function (c) { return '<button class="swatch' + (c === pil.warna ? ' aktif' : '') + '" data-warna="' + c + '" style="background:' + c + '" aria-label="Warna ' + c + '"></button>'; }).join('') + '</div></div>' +
+        '<div><b class="kecil">Template (' + boleh.length + ' tersedia)</b><div class="galeri-tpl mt8" style="grid-template-columns:repeat(2,1fr);gap:8px">' + boleh.map(function (t) { return '<button data-tpl="' + t.id + '" class="' + (t.id === L.tpl ? 'aktif' : '') + '">' + t.id + '. ' + esc(t.nama) + (t.id === bawaan ? '<br><span class="pl navy" style="height:18px;line-height:18px">Bawaan</span>' : !hak ? '<br><span class="pl abu" style="height:18px;line-height:18px">Contoh</span>' : '') + '</button>'; }).join('') + '</div></div>' +
+        '<div><b class="kecil">Warna aksen' + (hak ? '' : ' <span class="redup">(contoh)</span>') + '</b><div class="baris bungkus mt8">' + WARNA_CV.map(function (c) { return '<button class="swatch' + (c === L.warna ? ' aktif' : '') + '" data-warna="' + c + '" style="background:' + c + '" aria-label="Warna ' + c + '"></button>'; }).join('') + '</div></div>' +
         '<div><div class="baris antara"><b class="kecil">Susun bagian</b>' + (pil.atur.urut.length || pil.atur.sembunyi.length ? '<button class="tautan-kecil" id="cv-reset">Kembalikan</button>' : '') + '</div><p class="redup kecil mt4">Klik bagian di pratinjau untuk memilihnya. Seret atau pakai ↑ ↓ untuk mengubah urutan, ikon mata untuk menyembunyikan.</p><div id="cv-bagian" class="kolom mt8" style="gap:4px"></div></div>' +
-        '<div class="kolom" style="gap:8px"><button class="btn btn-emas blok" id="cv-unduh"' + (kunci ? ' disabled' : '') + '>' + ik('download') + ' Unduh PDF</button><button class="btn btn-garis blok" id="cv-word"' + (kunci ? ' disabled' : '') + '>' + ik('file-text') + ' Unduh Word (.docx)</button>' +
+        '<div class="kolom" style="gap:8px"><button class="btn btn-emas blok" id="cv-unduh"' + (kunci ? ' disabled' : '') + '>' + ik('download') + ' Unduh PDF</button><button class="btn btn-garis blok" id="cv-word"' + (kunci && hakWord ? ' disabled' : '') + '>' + ik(hakWord ? 'file-text' : 'lock') + ' Unduh Word (.docx)</button>' +
         (o.diri || bolehSimpan ? '<a class="btn btn-garis blok" href="' + tautUbah + '">' + ik('pencil') + ' Ubah isi CV</a>' : '') + '</div>' +
         '<p class="redup kecil">CV selalu disusun dari data terbaru. Bagian yang kosong disembunyikan otomatis. Word memakai tata letak satu kolom agar mudah diedit.</p></div>' +
-        '<div class="cv-kanvas' + (kunci ? ' cv-terkunci' : '') + '" style="position:relative">' + (kunci ? '<div class="kunci-label">' + ik('lock') + ' Terkunci</div>' : '') + '<div id="cv-pra" style="transform-origin:top left"></div></div></div>';
-      var pra = $('#cv-pra', wadah), hPenuh = htmlCv(d, pil.tpl, pil.warna, false, { urut: pil.atur.urut, sembunyi: [] });
+        '<div class="cv-kanvas' + (kunci ? ' cv-terkunci' : '') + '" style="position:relative">' + (kunci ? '<div class="kunci-label">' + ik('lock') + ' Terkunci</div>' : '') + (lihat ? '<div class="cv-contoh"><div class="cv-contoh-cap" aria-hidden="true">CONTOH</div><div class="cv-contoh-pita">' + ik('eye', 's16') + '<span class="tumbuh"><b>Contoh tampilan.</b> Belum bisa dipakai sebelum Layanan CV dibayar.</span><button type="button" class="btn btn-garis kecil" id="cv-tutup-contoh">Kembali ke CV saya</button></div></div>' : '') + '<div id="cv-pra" style="transform-origin:top left"></div></div></div>';
+      var pra = $('#cv-pra', wadah), hPenuh = htmlCv(d, L.tpl, L.warna, false, { urut: pil.atur.urut, sembunyi: [] });
       /* v1.4.7: bagian yang disembunyikan hilang dari pratinjau; daftar bagian tetap dibaca dari susunan lengkap agar bisa ditampilkan lagi */
       wadah._cvPenuh = document.createElement('div'); wadah._cvPenuh.innerHTML = hPenuh;
       pra.innerHTML = pil.atur.sembunyi.length ? aturCvHtml(hPenuh, { urut: [], sembunyi: pil.atur.sembunyi }) : hPenuh;
@@ -715,15 +718,17 @@ function bukaEditorCvV13(o) {
     var pindah = function (dari, ke) { var kb = bagianCv(), k = kb.map(function (y) { return y.k; }); if (ke < 0 || ke >= k.length || dari < 0 || kb[dari].g !== kb[ke].g) return; k.splice(ke, 0, k.splice(dari, 1)[0]); pil.atur.urut = k; simpan(); gambar(); };
     gambar();
     wadah.onclick = function (e) {
-      var t = e.target.closest('[data-tpl]'); if (t && !t.disabled) { pil.tpl = +t.getAttribute('data-tpl'); simpan(); gambar(); return; }
-      var w = e.target.closest('[data-warna]'); if (w) { pil.warna = w.getAttribute('data-warna'); simpan(); gambar(); return; }
+      var t = e.target.closest('[data-tpl]'); if (t && !t.disabled) { if (!hak) { var it = +t.getAttribute('data-tpl'); lihat = it === pil.tpl && !(lihat && lihat.warna !== pil.warna) ? null : { tpl: it, warna: lihat ? lihat.warna : pil.warna }; if (lihat && lihat.tpl === pil.tpl && lihat.warna === pil.warna) lihat = null; gambar(); return; } pil.tpl = +t.getAttribute('data-tpl'); simpan(); gambar(); return; }
+      var w = e.target.closest('[data-warna]'); if (w) { if (!hak) { var iw = w.getAttribute('data-warna'), tp = lihat ? lihat.tpl : pil.tpl; lihat = tp === pil.tpl && iw === pil.warna ? null : { tpl: tp, warna: iw }; gambar(); return; } pil.warna = w.getAttribute('data-warna'); simpan(); gambar(); return; }
+      if (e.target.closest('#cv-tutup-contoh')) { lihat = null; gambar(); return; }
+      var ps = e.target.closest('[data-pesan-cv]'); if (ps) { pesanCv(d, ps.getAttribute('data-pesan-cv'), function () { bukaEditorCvV13(Object.assign({}, o, { wadah: wadah })); }); return; }
       var n = e.target.closest('[data-cv-naik]'); if (n) { var i = +n.getAttribute('data-cv-naik'); pindah(i, i - 1); return; }
       var tr = e.target.closest('[data-cv-turun]'); if (tr) { var j = +tr.getAttribute('data-cv-turun'); pindah(j, j + 1); return; }
       var mt = e.target.closest('[data-cv-mata]'); if (mt) { var k = mt.getAttribute('data-cv-mata'), s = pil.atur.sembunyi, ix = s.indexOf(k); if (ix > -1) s.splice(ix, 1); else s.push(k); simpan(); gambar(); return; }
       if (e.target.closest('#cv-reset')) { pil.atur = { urut: [], sembunyi: [] }; simpan(); gambar(); return; }
       var b = e.target.closest('#cv-pra [data-cvb]'); if (b) { dipilih = b.getAttribute('data-cvb'); gambar(); var it = $('[data-cvk="' + CSS.escape(dipilih) + '"]', wadah); if (it) it.scrollIntoView({ block: 'nearest' }); return; }
       if (e.target.closest('#cv-unduh')) { if (m) m.tutup(); Cetak.buka({ judul: 'CV ' + d.orang.nama, opsi: { margin: 'Tanpa' }, halaman: function (op) { return [pasHalaman(op, htmlCv(d, pil.tpl, pil.warna, true, pil.atur))]; } }); return; }
-      if (e.target.closest('#cv-word')) { unduhCvWord(d, pil); }
+      if (e.target.closest('#cv-word')) { if (!hakWord) { var tg = (d.akses.tagihan || {}).word; if (tg) { Toast.info('Menunggu pembayaran invoice ' + tg.nomor + '.'); return; } pesanCv(d, 'word', function () { bukaEditorCvV13(Object.assign({}, o, { wadah: wadah })); }); return; } unduhCvWord(d, pil); }
     };
     var seret = null;
     wadah.addEventListener('dragstart', function (e) { var it = e.target.closest('[data-cvk]'); if (!it) return; seret = it.getAttribute('data-cvk'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', seret); } catch (x) { } });
@@ -751,7 +756,7 @@ function unduhCvWord(d, pil) {
     var isi = kepala + Docx.p('', { garisBawah: '#' + W, spasiSetelah: 200 }) + bagian.map(function (b) {
       return Docx.p(b[0].toUpperCase(), { b: true, pt: 11, warna: '#14213D', garisBawah: '#' + W, spasiSebelum: 160, spasiSetelah: 100 }) +
         b[1].map(function (x) { return b[2] ? Docx.p(x[0], { pt: 10.5, rata: 'both' }) : Docx.p('', { spasiSetelah: x[2] ? 0 : 80, runs: Docx.run(x[0], { b: true, pt: 10.5 }) + (x[1] ? Docx.run('   ' + x[1], { pt: 9.5, warna: '#6B7280' }) : '') }) + (x[2] ? Docx.p(x[2], { pt: 10, spasiSetelah: 100 }) : ''); }).join('');
-    }).join('') + Docx.p('Lahir: ' + [o.tempat_lahir, o.tanggal_lahir ? tglTeks(o.tanggal_lahir) : ''].filter(String).join(', ') + (o.jenis_kelamin ? '  ·  ' + o.jenis_kelamin : '') + (o.agama ? '  ·  ' + o.agama : ''), { pt: 9, warna: '#6B7280', spasiSebelum: 200 });
+    }).join('') + Docx.p('Lahir: ' + [o.tempat_lahir, o.tanggal_lahir ? tglTeks(o.tanggal_lahir) : ''].filter(String).join(', ') + (o.jenis_kelamin ? '  ·  ' + o.jenis_kelamin : '') + (o.agama ? '  ·  ' + o.agama : ''), { pt: 9, warna: '#6B7280', spasiSebelum: 200 }) + (d.kaki ? Docx.p(d.kaki, { pt: 8, warna: '#9CA3AF', rata: 'center', spasiSebelum: 200 }) : '');
     unduhBlob(Docx.buat({ isi: isi, marginCm: 2, gambar: foto ? [{ rid: 'rIdFoto', dataUrl: foto }] : [] }), namaBerkasAman('CV ' + o.nama) + '.docx');
   };
   if (o.foto) Berkas.ambil(o.foto).then(function (b) { lanjut(b && /^data:image\/(png|jpe?g)/.test(b.data) ? b.data : ''); }, function () { lanjut(''); }); else lanjut('');
@@ -768,14 +773,16 @@ var CORAK_LATAR = [['polos', 'Polos (bawaan)'], ['titik', 'Titik'], ['kisi', 'Ki
 function tampilanV13(f, v) {
   return '<h4 class="mt24 mb8">Latar, menu, huruf & animasi</h4><div class="grid g2" style="gap:16px">' +
     f('CORAK_LATAR', 'Corak latar halaman', 'pilih', CORAK_LATAR.map(function (c) { return { v: c[0], l: c[1] }; })) +
+    f('CORAK_MENU', 'Corak menu', 'pilih', CORAK_LATAR.map(function (c) { return { v: c[0], l: c[1] }; })) +   /* v1.7.0 */
     f('POSISI_MENU', 'Posisi menu (layar lebar)', 'pilih', [{ v: 'kiri', l: 'Kiri (bawaan)' }, { v: 'kanan', l: 'Kanan' }, { v: 'atas', l: 'Atas (bilah mendatar)' }, { v: 'bawah', l: 'Bawah (bilah mendatar)' }, { v: 'sembunyi', l: 'Disembunyikan (buka dengan tombol menu)' }]) +
     f('JENIS_HURUF', 'Jenis huruf', 'pilih', [{ v: 'bawaan', l: 'Inter + Plus Jakarta Sans (bawaan)' }, { v: 'inter', l: 'Inter saja' }, { v: 'sistem', l: 'Huruf bawaan perangkat' }, { v: 'klasik', l: 'Klasik (Georgia)' }, { v: 'bulat', l: 'Bulat (Verdana)' }]) +
-    f('ANIMASI', 'Kecepatan animasi', 'pilih', [{ v: 'normal', l: 'Normal (bawaan)' }, { v: 'cepat', l: 'Cepat' }, { v: 'lambat', l: 'Lambat' }, { v: 'mati', l: 'Tanpa animasi' }]) + '</div>' +
+    f('ANIMASI', 'Kecepatan animasi', 'pilih', [{ v: 'normal', l: 'Normal (bawaan)' }, { v: 'cepat', l: 'Cepat' }, { v: 'lambat', l: 'Lambat' }, { v: 'mati', l: 'Tanpa animasi' }]) + '</div>' + Corak.galeri('CORAK_LATAR', v.CORAK_LATAR) + Corak.galeri('CORAK_MENU', v.CORAK_MENU, true) +
     '<p class="redup kecil mt8">Pratinjau langsung saat dipilih; tekan Simpan agar berlaku untuk semua pengguna. Di ponsel menu selalu berupa laci. Tiap orang juga bisa menyembunyikan menu sementara lewat tombol menu di bilah atas.</p>';
 }
 function pasangPengaturanV13(tab, form, ctx, v) {
+  if (tab === 'data') pasangNik(form);   // v1.7.0
   if (tab === 'tampilan') form.addEventListener('change', function (e) {
-    var k = e.target.name; if (['CORAK_LATAR', 'POSISI_MENU', 'JENIS_HURUF', 'ANIMASI'].indexOf(k) < 0) return;
+    var k = e.target.name; if (['CORAK_LATAR', 'CORAK_MENU', 'POSISI_MENU', 'JENIS_HURUF', 'ANIMASI'].indexOf(k) < 0) return;
     var s = Object.assign({}, App.setting); s[k] = e.target.value; App.terapkanSetting(s); App.setting = Object.assign({}, App.setting);
   });
 }
@@ -797,7 +804,7 @@ function dataV13(d, sa, v) {
   if (bk) h += kotak('wrench', 'Perbaikan otomatis', '<p class="redup kecil mt8">Rapikan nomor HP, spasi berlebih di nama, dan pendaftaran yang kehilangan siswa/program. Selalu ada pratinjau dan backup sebelum diperbaiki.</p><div class="baris bungkus mt8" style="gap:6px"><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="hp">Nomor HP</button><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="spasi">Spasi nama</button><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="relasi">Relasi putus</button><button class="btn btn-garis kecil" data-data="v13-perbaiki" data-jenis="kembar">ID kembar</button></div>');
   if (bk) h += kotak('table-2', 'Rapikan Google Sheet', '<p class="redup kecil mt8">Ubah setiap tab Google Sheet menjadi tabel rapi: kepala tabel terkunci, baris selang-seling, <b>menu filter (dropdown) di setiap kolom</b> untuk mencari & menyaring, dan pilihan dropdown untuk kolom seperti jenis kelamin. Baris baru otomatis ikut masuk tabel. Isi data tidak diubah.</p><button class="btn btn-garis kecil mt8" data-data="v14-rapikan">' + ik('table-2', 's14') + ' Rapikan sekarang</button>');   // v1.4.0
   if (pu) h += kotak('file-cog', 'Ekspor / impor pengaturan', '<p class="redup kecil mt8">Bawa pengaturan, master data, template pesan, peran, bank soal psikotes, dan format export ke instalasi lain. Kunci rahasia, logo, dan alamat aplikasi tidak ikut.</p><label class="cek kecil mt8"><input type="checkbox" id="v13-identitas"> Sertakan identitas perusahaan</label><div class="baris bungkus mt8" style="gap:6px"><button class="btn btn-garis kecil" data-data="v13-ekspor">' + ik('download', 's14') + ' Unduh pengaturan</button>' + (Sesi.boleh('role.kelola') ? '<button class="btn btn-garis kecil" data-data="v13-impor">' + ik('upload', 's14') + ' Impor dari berkas</button>' : '') + '</div>');
-  return h ? '<h4 class="mt24 mb8">Pemeliharaan</h4><div class="grid g2">' + h + '</div>' : '';
+  return (h ? '<h4 class="mt24 mb8">Pemeliharaan</h4><div class="grid g2">' + h + '</div>' : '') + kartuNik(sa);
 }
 function tabelRingkas(kolom, baris) { return '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + kolom.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead><tbody>' + (baris.length ? baris.map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + kolom.length + '" class="redup">Tidak ada.</td></tr>') + '</tbody></table></div>'; }
 function aksiDataV13(a, b, ctx) {

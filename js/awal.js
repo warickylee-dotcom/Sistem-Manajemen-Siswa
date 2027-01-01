@@ -13,7 +13,7 @@ function pasangIkonTab(o) {
   ganti('icon', o ? '64x64' : '32x32', o ? o.i32 : 'assets/favicon-32.png'); ganti('apple-touch-icon', '', o ? o.i180 : 'assets/icon-180.png');
 }
 (function () {
-  if (window.STUDIO_PRATINJAU) return;
+  if (window.STUDIO_PRATINJAU || window.DEMO) return;
   var url = (window.CONFIG || {}).GAS_API_URL, ambil = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   try { var ik = JSON.parse(ambil('smsp_ikon') || 'null'); if (ik && ik.i32) pasangIkonTab(ik); } catch (e) { }
   if (!/^https?:/.test(url || '')) return;

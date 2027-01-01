@@ -43,5 +43,5 @@
   })();
   window.addEventListener('online', function () { Shell.statusJaringan(true); });
   window.addEventListener('offline', function () { Shell.statusJaringan(false); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+  if ('serviceWorker' in navigator && !window.DEMO && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
 })();

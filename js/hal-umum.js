@@ -21,16 +21,16 @@ Router.daftar('login', {
         var lama = brandingTersimpan(); try { localStorage.setItem('smsp_branding', JSON.stringify(b)); } catch (e) { }
         if (!lama || hashData(lama) !== hashData(b)) {
           App.terapkanSetting(b.setting); var f = $('#login-wadah');
-          if (f && $('#f-masuk') && ($('#lg-u').value || $('#lg-p').value || $('#f-masuk .memuat'))) {
+          if (f && $('#login-form', f) && ($$('#login-form input', f).some(function (x) { return x.value; }) || $('#login-form .memuat', f) || !$('#f-masuk, #f-siswa', f))) {
             /* v1.5.0: pengguna sudah mengisi / sedang masuk → formulir tidak disentuh, hanya panel, logo & nama yang diperbarui. Dulu formulir
                diganti seluruhnya: tekanan tombol Masuk bisa hilang dan pesan "password salah" tidak tampil. */
             var baru = document.createElement('div'); baru.innerHTML = loginHtml(b);
             [['.login-panel'], ['.merek']].forEach(function (x) { var n = $(x[0], baru), l = $(x[0], f); if (n && l) l.replaceWith(n); });
             f.style.cssText = $('.login-hal', baru).style.cssText; $('.login-kartu', f).className = $('.login-kartu', baru).className;
-          } else if (f && $('#f-masuk')) {        // gambar ulang tanpa menghapus isian yang sedang diketik
-            var u = $('#lg-u').value, pw = $('#lg-p').value, fok = document.activeElement && document.activeElement.id;
+          } else if (f) {        // belum ada yang diketik: gambar ulang, kursor tetap di kotak yang sama
+            var fok = document.activeElement && document.activeElement.id;
             f.outerHTML = loginHtml(b); ikatLogin(document);
-            $('#lg-u').value = u; $('#lg-p').value = pw; var x = fok && document.getElementById(fok); if (x) x.focus();
+            var x = fok && document.getElementById(fok); if (x) x.focus();
           }
         }
       }).catch(function () { });
@@ -50,14 +50,22 @@ function loginLangkah(l, s, br) {
   var merek = '<div class="merek"><div class="sb-logo"><img alt="" src="' + (br.logo || 'assets/logo.png') + '"></div><div><b style="font:700 15px var(--f-judul)">' + esc(s.NAMA_PERUSAHAAN || 'PT MSS Hub Group Indonesia') + '</b><div class="redup kecil">' + esc(s.SLOGAN ? s.SLOGAN : 'Portal Pelatihan Vokasi') + '</div></div></div>';
   var setup = !CFG.GAS_API_URL ? '<div class="pita-peringatan">' + ik('triangle-alert') + '<span>Alamat server belum diisi. Buka <b>js/config.js</b> lalu isi <b>GAS_API_URL</b> dengan URL /exec Apps Script.</span></div>' : '';
   var tombolWarna = s.LOGIN_WARNA_TOMBOL ? ' style="background:' + esc(s.LOGIN_WARNA_TOMBOL) + '"' : '';
-  if (l === 'masuk') return merek + setup + '<h2>Selamat Datang Kembali</h2><p class="redup">Silakan masuk ke akun Anda</p>' +
+  /* v1.7.0: siswa & calon siswa masuk dengan nama lengkap + tanggal lahir; admin & instruktur dengan username */
+  var pakaiNama = !/^tidak$/i.test(s.LOGIN_SISWA_NAMA || '') && !(s.NAMA_PERUSAHAAN !== undefined && s.LOGIN_SISWA_NAMA === undefined) /* backend belum v1.7.0 */, siswa = pakaiNama && LOGIN.mode() === 'siswa', bawah = tombolDemo() + (typeof tombolPasangApp === 'function' && tombolPasangApp() ? '<button type="button" class="btn btn-garis blok mt16" data-pasang-app>' + ik('download', 's16') + ' Pasang aplikasi di HP</button>' : '') +
+    '<p class="kecil redup tengah" style="margin:24px 0 0"><a href="tentang.html">Tentang aplikasi</a> · <a href="privasi.html">Kebijakan privasi</a></p>';
+  var pilihMode = pakaiNama ? '<div class="segmen login-mode mt16" role="tablist"><button type="button" role="tab" data-lgm="siswa" class="' + (siswa ? 'aktif' : '') + '">' + ik('user-round', 's16') + ' ' + esc(s.ISTILAH_SISWA || 'Siswa') + '</button><button type="button" role="tab" data-lgm="akun" class="' + (siswa ? '' : 'aktif') + '">' + ik('lock', 's16') + ' Admin & ' + esc(s.ISTILAH_INSTRUKTUR || 'Instruktur') + '</button></div>' : '';
+  if (l === 'masuk' && siswa) return merek + setup + '<h2>Selamat Datang Kembali</h2><p class="redup">Masuk dengan data yang Anda daftarkan</p>' + pilihMode +
+    '<form id="f-siswa" class="kolom jarak-16 mt16" novalidate><div class="isian"><label for="ls-n">Nama lengkap</label><div class="inp-ikon">' + ik('user-round') + '<input class="inp" id="ls-n" name="nama" autocomplete="name" autocapitalize="words" required></div><span class="bantu">Tulis seperti saat mendaftar.</span></div>' +
+    '<div class="isian"><label for="ls-t">Tanggal lahir</label><div class="inp-ikon">' + ik('cake') + '<input class="inp" id="ls-t" name="tgl" type="date" min="1930-01-01" autocomplete="bday" required></div></div>' +
+    '<div class="isian' + (/^ya$/i.test(s.LOGIN_SISWA_HP || '') ? '' : ' sembunyi') + '" id="ls-hw"><label for="ls-h">4 angka terakhir No. HP</label><div class="inp-ikon">' + ik('smartphone') + '<input class="inp" id="ls-h" name="hp4" inputmode="numeric" maxlength="4" autocomplete="off"></div></div><div id="lg-galat"></div>' +
+    '<button class="btn btn-navy blok" style="height:48px' + (s.LOGIN_WARNA_TOMBOL ? ';background:' + esc(s.LOGIN_WARNA_TOMBOL) : '') + '">Masuk</button></form>' + bawah;
+  if (l === 'masuk') return merek + setup + '<h2>Selamat Datang Kembali</h2><p class="redup">Silakan masuk ke akun Anda</p>' + pilihMode +
     '<form id="f-masuk" class="kolom jarak-16 mt16" novalidate><div class="isian"><label for="lg-u">Username atau Email</label><div class="inp-ikon">' + ik('user-round') + '<input class="inp" id="lg-u" name="u" autocomplete="username" required></div></div>' +
     '<div class="isian"><label for="lg-p">Password</label><div class="inp-ikon">' + ik('lock') + '<input class="inp" id="lg-p" name="p" type="password" autocomplete="current-password" required><button type="button" class="btn btn-hantu ikon kecil" id="lg-mata" aria-label="Lihat password">' + ik('eye') + '</button></div></div>' +
     '<div class="baris antara"><span></span><a href="#" id="lg-lupa" class="tebal kecil">Lupa password?</a></div><div id="lg-galat"></div>' +
     '<button class="btn btn-navy blok" style="height:48px' + (s.LOGIN_WARNA_TOMBOL ? ';background:' + esc(s.LOGIN_WARNA_TOMBOL) : '') + '">Masuk</button></form>' +
     (s.GOOGLE_CLIENT_ID ? '<div class="pemisah">atau masuk dengan</div><div id="g-tombol" class="baris" style="justify-content:center;min-height:44px"></div>' : '') +
-    (typeof tombolPasangApp === 'function' && tombolPasangApp() ? '<button type="button" class="btn btn-garis blok mt16" data-pasang-app>' + ik('download', 's16') + ' Pasang aplikasi di HP</button>' : '') +   /* v1.4.4 */
-    '<p class="kecil redup tengah" style="margin:24px 0 0"><a href="tentang.html">Tentang aplikasi</a> · <a href="privasi.html">Kebijakan privasi</a></p>';
+    bawah;
   if (l === 'otp') return merek + '<h2>Verifikasi Kode</h2><p class="redup">Masukkan 6 digit kode yang dikirim ke <b id="otp-email"></b></p><form id="f-otp" class="kolom jarak-16 mt16"><div class="otp" id="login-otp">' + '<input inputmode="numeric" maxlength="1" aria-label="Digit">'.repeat(6) + '</div><div id="lg-galat"></div>' +
     '<button class="btn btn-navy blok" style="height:48px"' + tombolWarna + '>Verifikasi</button><button type="button" class="btn btn-hantu" id="otp-ulang" disabled>Kirim ulang dalam <span>60</span> dtk</button><a href="#" id="kembali-masuk" class="kecil tengah">← Kembali ke halaman masuk</a></form>';
   if (l === 'lupa') return merek + '<h2>Lupa Password</h2><p class="redup">Kode reset dikirim ke email yang terdaftar.</p><form id="f-lupa" class="kolom jarak-16 mt16"><div class="isian"><label>Email</label><div class="inp-ikon">' + ik('mail') + '<input class="inp" name="email" type="email" required></div><span class="bantu">Belum punya email? Hubungi admin.</span></div><div id="lg-galat"></div>' +
@@ -65,11 +73,33 @@ function loginLangkah(l, s, br) {
   if (l === 'reset') return merek + '<h2>Buat Password Baru</h2><p class="redup">Masukkan kode dari email dan password baru Anda.</p><form id="f-reset" class="kolom jarak-16 mt16"><div class="isian"><label>Kode reset</label><input class="inp" name="kode" inputmode="numeric" maxlength="6" required></div>' +
     '<div class="isian"><label>Password baru</label><input class="inp" name="baru" type="password" autocomplete="new-password" required><span class="bantu">Minimal 8 karakter, berisi huruf dan angka.</span></div><div id="lg-galat"></div><button class="btn btn-navy blok" style="height:48px">Simpan Password</button><a href="#" id="kembali-masuk" class="kecil tengah">← Kembali</a></form>';
 }
-var LOGIN = { tiket: '', email: '' };
+var LOGIN = {
+  tiket: '', email: '', _m: '',
+  mode: function () { if (!this._m) try { this._m = localStorage.getItem('smsp_masuk') || ''; } catch (e) { } return this._m === 'akun' ? 'akun' : 'siswa'; },
+  setel: function (m) { this._m = m; try { localStorage.setItem('smsp_masuk', m); } catch (e) { } }
+};
+/** v1.7.0: pintu ke akun demo (data contoh di peramban, server asli tidak dipanggil) */
+function tombolDemo() { return window.DEMO || window.STUDIO_PRATINJAU || CFG.DEMO === false ? '' : '<a class="btn btn-hantu blok mt16" href="demo.html">' + ik('flask-conical', 's16') + ' Coba akun demo</a>'; }
 function ikatLogin(root) {
   var f = $('#login-form', root) || $('#login-form'); if (!f) return;
   var tampilGalatLogin = function (m) { var g = $('#lg-galat', f); if (g) g.innerHTML = '<div class="galat-pil">' + ik('circle-alert') + esc(m) + '</div>'; };
   var ganti = function (l) { f.innerHTML = loginLangkah(l); ikatLogin(root); };
+  $$('[data-lgm]', f).forEach(function (b) { b.onclick = function () { if (b.classList.contains('aktif')) return; LOGIN.setel(b.getAttribute('data-lgm')); ganti('masuk'); }; });
+  var fs = $('#f-siswa', f);
+  if (fs) {
+    fs.hp4.oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+    fs.onsubmit = function (e) {
+      e.preventDefault(); var n = fs.nama.value.trim(), t = fs.tgl.value, h = fs.hp4.value, tampilHp = !$('#ls-hw', f).classList.contains('sembunyi');
+      if (!n || !t) return tampilGalatLogin('Isi nama lengkap dan tanggal lahir.'); if (tampilHp && h.length < 4) return tampilGalatLogin('Isi 4 angka terakhir No. HP Anda.');
+      sibuk(fs.querySelector('button.btn-navy'), function () {
+        return T('auth.masukSiswa', { nama: n, tanggal_lahir: t, hp4: tampilHp ? h : '' }, { lengkap: true, sesudah: sesudahLogin() }).then(function (res) {
+          if (res.data.perlu_hp) { $('#ls-hw', f).classList.remove('sembunyi'); tampilGalatLogin('Ada data lain dengan nama dan tanggal lahir yang sama. Isi juga 4 angka terakhir No. HP Anda.'); fs.hp4.focus(); return; }
+          LOGIN.setel('siswa'); masukDenganHasil(res);
+        }, function (er) { tampilGalatLogin(er.message); });
+      });
+    };
+    setTimeout(function () { var u = $('#ls-n', f); if (u && window.innerWidth > 760 && !sedangIsi(f)) u.focus(); }, 60);
+  }
   var fm = $('#f-masuk', f);
   if (fm) {
     $('#lg-mata', f).onclick = function () { var p = $('#lg-p', f); p.type = p.type === 'password' ? 'text' : 'password'; this.innerHTML = ik(p.type === 'password' ? 'eye' : 'eye-off'); };
@@ -80,7 +110,7 @@ function ikatLogin(root) {
       sibuk(fm.querySelector('button.btn-navy'), function () {
         return T('auth.login', { username: u, password: p }, { lengkap: true, sesudah: sesudahLogin() }).then(function (res) {
           if (res.data.otp) { LOGIN.tiket = res.data.tiket; LOGIN.email = res.data.email; ganti('otp'); return; }
-          masukDenganHasil(res);
+          if (['SIS', 'CAL'].indexOf(res.data.me.role) < 0) LOGIN.setel('akun'); masukDenganHasil(res);
         }, function (er) { tampilGalatLogin(er.message); });
       });
     };
@@ -152,7 +182,7 @@ function prefetchPeran() {
   Data.prefetch(data(m.slice(0, 5)));
   /* v1.6.1: setelah itu menu lainnya, dalam satu permintaan, saat pengguna diam. Dilewati di jaringan lambat / hemat data. */
   var j = navigator.connection || {}; if (j.saveData || /2g/.test(j.effectiveType || '') || window.STUDIO_PRATINJAU) return;
-  clearTimeout(prefetchPeran.t); prefetchPeran.t = setTimeout(function () { if (Sesi.boot && document.visibilityState === 'visible') Data.prefetch(data(m.slice(5)).filter(function (x) { return !/^(audit|backup|ai|publik)\./.test(x[0]); }).slice(0, 20)); }, 6000);
+  clearTimeout(prefetchPeran.t); prefetchPeran.t = setTimeout(function () { if (Sesi.boot && document.visibilityState === 'visible') Data.prefetch(data(m.slice(5)).filter(function (x) { return !/^(backup|ai|publik)\./.test(x[0]); }).slice(0, 30)); }, 6000);
 }
 
 /* ================= SPESIFIKASI FORMULIR SISWA (dipakai admin & publik) ================= */
@@ -198,25 +228,26 @@ function riwayatInsHtml(d, master, atur) {
   var uc = StudioUi.ulang(atur, 'cv'), uk = StudioUi.ulang(atur, 'riwayat_kerja');   // v1.6.0
   var cv = d.cv && d.cv.length ? d.cv : [{ jenis: 'pendidikan' }, { jenis: 'keterampilan' }];
   return '<p class="redup kecil" style="margin:0 0 8px">Diisi agar CV yang dibuat aplikasi tidak kosong. Boleh dilengkapi nanti.</p>' +
-    (uc.sembunyi ? '' : '<h4 class="mt16 mb8">' + esc(uc.judul || 'Riwayat pendidikan, keahlian, bahasa, sertifikasi') + '</h4><p class="redup kecil mb8">Pilih jenis <b>Riwayat pendidikan</b> untuk sekolah/kampus (keterangan: jurusan; tahun mulai–selesai).</p>' + ulangHtml('cv', cv, master)) +
+    (uc.sembunyi ? '' : '<h4 class="mt16 mb8">' + esc(uc.judul || 'Riwayat pendidikan & profil CV') + '</h4>' + ulangHtml('cv', cv, master)) +
     (uk.sembunyi ? '' : '<h4 class="mt24 mb8">' + esc(uk.judul || 'Pengalaman kerja / mengajar') + '</h4>' + ulangHtml('riwayat_kerja', d.riwayat_kerja || [], master));
 }
 /** Baris berulang (riwayat kerja, kontak darurat, profil CV) */
 var ULANG = {
   riwayat_kerja: { judul: 'Riwayat kerja', tombol: 'Tambah riwayat kerja', spec: [{ k: 'perusahaan', label: 'Perusahaan', wajib: true }, { k: 'jabatan', label: 'Jabatan', wajib: true }, { k: 'mulai', label: 'Mulai', tipe: 'tanggal' }, { k: 'berhenti', label: 'Berhenti', tipe: 'tanggal' }, { k: 'lama_kerja', label: 'Atau lama kerja', ph: 'Contoh: 2 tahun', kapital: false }, { k: 'ada_surat', label: 'Ada surat keterangan?', tipe: 'yatidak' }, { k: 'deskripsi', label: 'Deskripsi pekerjaan', tipe: 'area', baris: 2, lebar: 'penuh' }] },
   kontak_darurat: { judul: 'Kontak darurat', tombol: 'Tambah kontak darurat', spec: [{ k: 'nama', label: 'Nama', wajib: true }, { k: 'hubungan', label: 'Hubungan', tipe: 'pilih', opsi: [], wajib: true }, { k: 'no_hp', label: 'No. HP', tipe: 'hp', wajib: true }, { k: 'serumah', label: 'Tinggal serumah?', tipe: 'yatidak', awal: 'Ya' }, { k: 'alamat_domisili', label: 'Alamat domisili kontak', tipe: 'area', baris: 2, lebar: 'penuh', kondisi: function (v) { return v.serumah === 'Tidak'; } }] },
-  cv: { judul: 'Profil CV', tombol: 'Tambah isian CV', spec: [{ k: 'jenis', label: 'Jenis', tipe: 'pilih', opsi: [{ v: 'pendidikan', l: 'Riwayat pendidikan' }, { v: 'keterampilan', l: 'Keterampilan' }, { v: 'bahasa', l: 'Bahasa' }, { v: 'sertifikasi', l: 'Sertifikasi' }, { v: 'pelatihan_luar', l: 'Pelatihan di luar' }, { v: 'media_sosial', l: 'Media sosial / portofolio' }, { v: 'prestasi', l: 'Prestasi' }, { v: 'minat', l: 'Minat' }, { v: 'referensi', l: 'Referensi' }], wajib: true },
+  cv: { judul: 'Profil CV', tombol: 'Tambah isian CV', spec: [], /* v1.7.0: isian CV per jenis ada di CvForm (hal-v17.js) */ lama: [{ k: 'jenis', label: 'Jenis', tipe: 'pilih', opsi: [{ v: 'pendidikan', l: 'Riwayat pendidikan' }, { v: 'keterampilan', l: 'Keterampilan' }, { v: 'bahasa', l: 'Bahasa' }, { v: 'sertifikasi', l: 'Sertifikasi' }, { v: 'pelatihan_luar', l: 'Pelatihan di luar' }, { v: 'media_sosial', l: 'Media sosial / portofolio' }, { v: 'prestasi', l: 'Prestasi' }, { v: 'minat', l: 'Minat' }, { v: 'referensi', l: 'Referensi' }], wajib: true },
     { k: 'nama', label: 'Nama / judul', wajib: true, ph: 'Contoh: Wiring panel, Bahasa Jepang, LinkedIn' }, { k: 'detail', label: 'Keterangan', kapital: false, ph: 'Sekolah & jurusan, penerbit & nomor, alamat tautan, kontak…' },
     { k: 'tingkat', label: 'Tingkat', tipe: 'pilih', opsi: ['', '1', '2', '3', '4', '5', 'Dasar', 'Menengah', 'Mahir', 'Penutur asli'], bantu: 'Keterampilan 1–5; bahasa dasar–penutur asli.' }, { k: 'tanggal_mulai', label: 'Tahun/tanggal mulai', tipe: 'tanggal' }, { k: 'tanggal_selesai', label: 'Selesai / berlaku sampai', tipe: 'tanggal' }] }
 };
 function ulangHtml(jenis, daftar, master) {
+  if (jenis === 'cv') return CvForm.html(daftar, master);
   var u = ULANG[jenis];
   var spec = u.spec.map(function (s) { return s.k === 'hubungan' ? Object.assign({}, s, { opsi: (master && master.hubungan) || [] }) : s; });
   return '<div data-ulang="' + jenis + '"><div data-baris>' + (daftar || []).map(function (d, i) { return ulangBaris(jenis, spec, d, i); }).join('') + '</div><button type="button" class="tambah-garis" data-tambah="' + jenis + '">' + ik('plus') + esc(u.tombol) + '</button></div>';
 }
 function ulangBaris(jenis, spec, d, i) {
   var dd = Object.assign({}, d || {}); var html = F.render(spec.map(function (s) { return Object.assign({}, s, { k: s.k }); }), dd);
-  return '<div class="ulang-baris" data-idx="' + i + '"' + (d && d.id ? ' data-rid="' + esc(d.id) + '"' : '') + '><button type="button" class="btn btn-hantu ikon kecil hapus-baris" aria-label="Hapus baris">' + ik('trash-2') + '</button>' + html + '</div>';
+  return '<div class="ulang-baris" data-idx="' + i + '"' + (d && d.id ? ' data-rid="' + esc(d.id) + '"' : '') + '><button type="button" class="btn btn-hantu ikon kecil hapus-baris" aria-label="Hapus baris">' + ik('trash-2') + '</button>' + radioUnik(html) + '</div>';
 }
 function ikatUlang(el, master) {
   el.addEventListener('click', function (e) {
@@ -224,9 +255,11 @@ function ikatUlang(el, master) {
     if (t) { var j = t.getAttribute('data-tambah'), spec = ULANG[j].spec.map(function (s) { return s.k === 'hubungan' ? Object.assign({}, s, { opsi: (master && master.hubungan) || [] }) : s; }); var wadah = t.previousElementSibling; wadah.insertAdjacentHTML('beforeend', ulangBaris(j, spec, {}, wadah.children.length)); var b = wadah.lastElementChild; F.ikat(b, spec); b.querySelector('input,select').focus(); return; }
     var h = e.target.closest('.hapus-baris'); if (h) h.closest('.ulang-baris').remove();
   });
-  Object.keys(ULANG).forEach(function (j) { $$('[data-ulang="' + j + '"] .ulang-baris', el).forEach(function (b) { F.ikat(b, ULANG[j].spec); }); });
+  CvForm.ikat(el, master);
+  Object.keys(ULANG).forEach(function (j) { if (j !== 'cv') $$('[data-ulang="' + j + '"] .ulang-baris', el).forEach(function (b) { F.ikat(b, ULANG[j].spec); }); });
 }
 function bacaUlang(el, jenis) {
+  if (jenis === 'cv') return CvForm.baca(el);
   return $$('[data-ulang="' + jenis + '"] .ulang-baris', el).map(function (b) { var o = F.baca(b, ULANG[jenis].spec); if (b.getAttribute('data-rid')) o.id = b.getAttribute('data-rid'); return o; })
     .filter(function (o) { return Object.keys(o).some(function (k) { return k !== 'id' && k !== 'serumah' && k !== 'ada_surat' && o[k]; }); });
 }
@@ -292,7 +325,7 @@ function formulirPublik(ctx, L, token) {
     if (ins) return [F.render(specIns, draf), F.render(specIns2, draf), riwayatInsHtml(draf, L.master, atur), dokumenHtml(), persetujuanHtml()][i];
     return [(L.ocr ? kotakOcrKtp() : '') + F.render(sp.biodata, draf), F.render(sp.alamat, draf) + U('kontak_darurat', 'Kontak darurat', ulangHtml('kontak_darurat', draf.kontak_darurat || [{}], L.master)),
       F.render(sp.pendidikan, draf) + U('riwayat_kerja', 'Riwayat kerja <span class="redup kecil">(boleh dikosongkan bila belum pernah bekerja)</span>', ulangHtml('riwayat_kerja', draf.riwayat_kerja || [], L.master)),
-      F.render(sp.cv, draf) + U('cv', 'Keterampilan, bahasa, sertifikasi, media sosial', ulangHtml('cv', draf.cv || [{ jenis: 'keterampilan' }, { jenis: 'bahasa' }], L.master)), dokumenHtml(), persetujuanHtml()][i];
+      F.render(sp.cv, draf) + U('cv', 'Riwayat pendidikan & profil CV', ulangHtml('cv', draf.cv || [], L.master)), dokumenHtml(), persetujuanHtml()][i];
   };
   function dokumenHtml() {
     return '<div class="pita-info mb16">' + ik('info') + '<span>Foto dikompres otomatis di ponsel sebelum dikirim. KTP berupa foto, pas foto JPG/PNG rasio 3:4, dokumen lain boleh PDF.</span></div><div class="grid g2" style="gap:12px">' +
@@ -334,6 +367,7 @@ function formulirPublik(ctx, L, token) {
   $('#lk-lanjut', ctx.el).onclick = function () {
     var isi = $('#lk-isi', ctx.el), spec = simpanLangkah();
     if (spec.length && !F.cekWajib(isi, spec)) return;
+    if (!CvForm.lengkap(isi)) return;   // v1.7.0
     if ((ins && st.l === 3) || (!ins && st.l === 4)) { var kurang = wajibDok.filter(function (j) { return !berkas['dok-' + j]; }); if (kurang.length) { Toast.galat('Unggah dokumen wajib: ' + kurang.join(', ')); return; } }
     if (!ins && wajibKontak && st.l === 1 && !(draf.kontak_darurat || []).length) { Toast.galat('Isi minimal satu kontak darurat.'); return; }
     if (st.l < langkah.length - 1) { st.l++; gambar(); return; }

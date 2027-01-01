@@ -8,16 +8,19 @@
 (function () {
   var j = null, q = location.search;
   try { if (window.parent !== window && /[?&]studio=1/.test(q)) j = window.parent.StudioJembatan || null; } catch (e) { j = null; }
-  if (!j) return;
+  /* v1.7.0: akun demo (demo.html). Penyimpanan peramban dipisah, kamera & lokasi tiruan, permintaan dijawab server demo di peramban. */
+  var demo = null; try { if (!j && window.parent !== window && /[?&]demo=1/.test(q)) demo = window.parent.DemoInduk || null; } catch (e) { demo = null; }
+  if (!j && !demo) return;
+  if (demo) { window.DEMO = demo; j = demo; }
   var peran = (q.match(/[?&]p=(\w+)/) || [])[1] || 'SIS';
-  window.STUDIO_PRATINJAU = { jembatan: j, peran: peran };
+  if (!demo) window.STUDIO_PRATINJAU = { jembatan: j, peran: peran };
   try {
-    var kotak = { l: {}, s: {} }, lokal = window.localStorage, P = Storage.prototype, k = function (t) { return t === lokal ? kotak.l : kotak.s; };
+    var kotak = demo ? demo.kotak : { l: {}, s: {} }, lokal = window.localStorage, P = Storage.prototype, k = function (t) { return t === lokal ? kotak.l : kotak.s; };
     P.getItem = function (n) { var v = k(this)[n]; return v === undefined ? null : v; };
     P.setItem = function (n, v) { k(this)[n] = String(v); };
     P.removeItem = function (n) { delete k(this)[n]; };
     P.clear = function () { var o = k(this); Object.keys(o).forEach(function (n) { delete o[n]; }); };
-    if (peran !== 'UMUM') kotak.l.smsp_token = 'PRATINJAU';
+    if (!demo && peran !== 'UMUM') kotak.l.smsp_token = 'PRATINJAU';
   } catch (e) { window.STUDIO_PRATINJAU = null; document.documentElement.textContent = 'Pratinjau tidak bisa dibuka di peramban ini.'; throw e; }
   /* lokasi tiruan ±16 m dari titik pelatihan yang tampil */
   var titik = function () { return j.titik || { latitude: -6.2384, longitude: 106.9757 }; };
@@ -35,6 +38,7 @@
     gambar(); var s = c.captureStream(4), t = setInterval(function () { if (!s.active) return clearInterval(t); gambar(); }, 250); return s;
   };
   try { Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: function () { try { var k = kamera(); return new Promise(function (ok) { setTimeout(function () { ok(k); }, 500); }); } catch (e) { return Promise.reject(e); } }, enumerateDevices: function () { return Promise.resolve([]); } }, configurable: true }); } catch (e) { }
+  if (demo) return;   // cetak, unduh, dan tautan tetap bekerja di akun demo
   window.open = function () { return null; }; window.print = function () { };
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || /^#/.test(a.getAttribute('href'))) return;

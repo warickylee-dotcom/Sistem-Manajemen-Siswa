@@ -379,7 +379,7 @@ var KUNCI_BOBOT_PSI = [['penalaran', 'Penalaran (total)'], ['penalaran.verbal', 
   ['bigfive.C', 'Kesungguhan'], ['bigfive.A', 'Keramahan'], ['bigfive.S', 'Stabilitas emosi'], ['bigfive.E', 'Ekstraversi'], ['bigfive.O', 'Keterbukaan']];
 Router.daftar('psikotes', {
   judul: 'Psikotes', sub: 'Pelatihan / Pemetaan Potensi', izin: ['psikotes.kelola', 'psikotes.hasil', 'psikotes.ajukan'],
-  muat: function () { return Sesi.boleh('psikotes.kelola') || Sesi.boleh('psikotes.hasil') ? [['psikotes.paket.list', {}]] : [['psikotes.kelas', {}]]; },
+  muat: function () { return Sesi.boleh('psikotes.kelola') || Sesi.boleh('psikotes.hasil') ? [['psikotes.paket.list', {}], ['psikotes.sesi.list', {}]] : [['psikotes.kelas', {}]]; },
   render: function (ctx) {
     var st = ctx.st, kelola = Sesi.boleh('psikotes.kelola'), hasil = Sesi.boleh('psikotes.hasil'), ins = Sesi.boleh('psikotes.ajukan') && !kelola && !hasil;
     var tab = [hasil || kelola ? ['hasil', 'Hasil tes', 'clipboard-check'] : null, kelola ? ['paket', 'Paket tes', 'layers'] : null, kelola ? ['soal', 'Bank soal', 'list-checks'] : null, hasil ? ['akses', 'Akses instruktur', 'user-check'] : null, Sesi.boleh('psikotes.ajukan') ? ['kelas', 'Kelas saya', 'users'] : null].filter(Boolean);
@@ -608,7 +608,7 @@ Router.daftar('psikotes-saya', {
   judul: 'Psikotes', sub: 'Tes pemetaan potensi', izin: 'psikotes.diri',
   muat: function () { return [['psikotes.saya', {}]]; },
   render: function (ctx) {
-    return Q('psikotes.saya', {}, { paksa: true }).then(function (d) {
+    return Q('psikotes.saya', {}, { paksa: true, baru: 30000 }).then(function (d) {
       if (ctx.basi()) return;
       ctx.el.innerHTML = '<div class="kolom jarak-16">' + (d.length ? d.map(function (t) {
         var bisa = t.status === 'Ditugaskan' || t.status === 'Berjalan';
